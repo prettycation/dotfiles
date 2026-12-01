@@ -33,6 +33,33 @@ logins, then starts a Zsh login session in the current terminal. The first
 interactive Zsh startup installs the Zim plugins. In a non-interactive session,
 the installer stops after the diff.
 
+### Optional Docker Engine
+
+The Debian package manifest lists required system tools and an optional Docker
+package group. When the installer asks about Docker, enter `y` to add Docker's
+signing key and the Debian APT source, then install Docker Engine, the CLI,
+containerd, Compose and Buildx. Enter `n` or press Enter to skip Docker.
+
+The installer preserves existing Docker data and lets APT start the service
+using the system's normal policy. If conflicting distribution packages or a
+different Docker APT source are present, it reports them for manual resolution.
+On a minimal VPS, check that the daemon and plugins are available after install:
+
+```bash
+systemctl is-active docker
+docker compose version
+docker buildx version
+```
+
+From a non-interactive session, Docker installation is opt-in via the Linux
+bootstrap:
+
+```bash
+bash scripts/bootstrap/linux/bootstrap.sh --with-docker
+```
+
+See the [Docker Engine installation guide for Debian](https://docs.docker.com/engine/install/debian/).
+
 ## Linux files
 
 ```text

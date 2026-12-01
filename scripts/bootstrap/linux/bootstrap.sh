@@ -18,6 +18,7 @@ set -euo pipefail
 DRY_RUN=0
 SKIP_PACKAGES=0
 SKIP_RUNTIMES=0
+WITH_DOCKER=0
 MANIFEST_OVERRIDE=""
 
 while [[ $# -gt 0 ]]; do
@@ -32,6 +33,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-runtimes)
       SKIP_RUNTIMES=1
+      shift
+      ;;
+    --with-docker)
+      WITH_DOCKER=1
       shift
       ;;
     --manifest)
@@ -50,6 +55,7 @@ Options:
   --manifest <path>   Use a specific manifest file.
   --skip-packages     Skip package manager installs.
   --skip-runtimes     Skip mise runtime installs.
+  --with-docker       Install Docker Engine and plugins on Debian without prompting.
   --dry-run           Print planned actions without executing them.
   -h, --help          Show this help text.
 EOF
@@ -268,6 +274,98 @@ install_starship() {
   fi
 }
 
+install_docker() (
+  source /etc/os-release
+  if [[ "${ID:-}" != debian || ! "${VERSION_CODENAME:-}" =~ ^(bookworm|trixie)$ ]]; then
+    err "Docker repository setup supports Debian 12 (bookworm) and 13 (trixie)."
+    exit 1
+  fi
+
+  local repo_url=https://download.docker.com/linux/debian
+  local key_file=/etc/apt/keyrings/docker.asc
+  local source_file=/etc/apt/sources.list.d/docker.sources
+  local architecture
+  architecture="$(dpkg --print-architecture)"
+
+  if (( DRY_RUN )); then
+    printf '  [dry-run] Configure %s (%s, %s) and add its signing key at %s\n' \
+      "$repo_url" "$VERSION_CODENAME" "$architecture" "$key_file"
+    run_privileged apt-get update --error-on=any
+    run_privileged apt-get install -y --no-remove --no-upgrade "$@"
+    return
+  fi
+
+  local package status
+  local -a conflicts=()
+  for package in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
+    status="$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)"
+    case "$status" in
+      ""|not-installed|config-files) ;;
+      *) conflicts+=("$package") ;;
+    esac
+  done
+  if (( ${#conflicts[@]} )); then
+    err "Resolve existing Docker package conflicts before retrying: ${conflicts[*]}"
+    exit 1
+  fi
+
+  local temp_dir existing
+  temp_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$temp_dir"' EXIT
+  cat > "$temp_dir/docker.sources" <<EOF
+Types: deb
+URIs: $repo_url
+Suites: $VERSION_CODENAME
+Components: stable
+Architectures: $architecture
+Signed-By: $key_file
+EOF
+
+  if [[ -e "$source_file" || -L "$source_file" ]] &&
+     ! cmp -s "$source_file" "$temp_dir/docker.sources"; then
+    err "Docker source $source_file already exists with different contents."
+    exit 1
+  fi
+  for existing in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    if [[ "$existing" != "$source_file" && -f "$existing" ]] &&
+       grep -Eq '^[[:space:]]*(deb[[:space:]]|URIs:[[:space:]]).*https?://download\.docker\.com/linux/debian([[:space:]/]|$)' "$existing"; then
+      err "Docker's Debian repository is already declared in $existing. Resolve the duplicate source before retrying."
+      exit 1
+    fi
+  done
+
+  curl --proto '=https' -fsSL "$repo_url/gpg" -o "$temp_dir/docker.asc"
+  if ! grep -Fxq -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' "$temp_dir/docker.asc" ||
+     ! grep -Fxq -- '-----END PGP PUBLIC KEY BLOCK-----' "$temp_dir/docker.asc"; then
+    err "The download from Docker is not an ASCII-armored OpenPGP key."
+    exit 1
+  fi
+  run_privileged install -d -m 0755 /etc/apt/keyrings
+  if ! cmp -s "$temp_dir/docker.asc" "$key_file"; then
+    run_privileged install -m 0644 "$temp_dir/docker.asc" "$key_file"
+  fi
+  local added_source=0
+  if [[ ! -e "$source_file" ]]; then
+    run_privileged install -m 0644 "$temp_dir/docker.sources" "$source_file"
+    added_source=1
+  fi
+  if ! run_privileged apt-get update --error-on=any; then
+    if (( added_source )) && cmp -s "$source_file" "$temp_dir/docker.sources"; then
+      run_privileged rm -f -- "$source_file"
+    fi
+    err "Could not refresh Docker's APT repository."
+    exit 1
+  fi
+  run_privileged apt-get install -y --no-remove --no-upgrade "$@"
+
+  docker --version
+  docker compose version
+  docker buildx version
+  if command -v systemctl >/dev/null 2>&1 && ! systemctl is-active --quiet docker; then
+    warn "Docker packages are installed, but the service is inactive. Check: systemctl status docker"
+  fi
+)
+
 # --- Main -------------------------------------------------------------------
 
 step "Pre-flight checks"
@@ -291,6 +389,12 @@ fi
 
 mise_runtimes="$(manifest_get_list "$MANIFEST_PATH" "miseRuntimes")"
 starship_version="$(manifest_get_scalar "$MANIFEST_PATH" "starshipVersion")"
+docker_packages="$(manifest_get_list "$MANIFEST_PATH" "dockerPackages")"
+
+if (( WITH_DOCKER )) && [[ "$PACKAGE_MANAGER" != apt || -z "$docker_packages" || "$SKIP_PACKAGES" -eq 1 ]]; then
+  err "--with-docker requires an APT manifest containing dockerPackages and package installation enabled."
+  exit 1
+fi
 
 if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
   SYSTEM_PACKAGES=()
@@ -304,6 +408,19 @@ if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
       if [[ -n "$starship_version" ]]; then
         step "Installing Starship"
         install_starship "$starship_version"
+      fi
+      if [[ -n "$docker_packages" ]]; then
+        if (( ! DRY_RUN && ! WITH_DOCKER )) && [[ -t 0 ]]; then
+          printf '\n%s [y/N] ' "Install Docker Engine, Compose and Buildx from Docker's official APT repository?"
+          if IFS= read -r reply && [[ "$reply" =~ ^([yY]|[yY][eE][sS])$ ]]; then
+            WITH_DOCKER=1
+          fi
+        fi
+        if (( WITH_DOCKER )); then
+          step "Installing Docker"
+          mapfile -t DOCKER_PACKAGES <<< "$docker_packages"
+          install_docker "${DOCKER_PACKAGES[@]}"
+        fi
       fi
       ;;
     pacman)
