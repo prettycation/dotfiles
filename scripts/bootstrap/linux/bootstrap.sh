@@ -9,10 +9,7 @@
 #   - Arch / Arch-family (pacman)
 #
 # Usage:
-#   ./scripts/bootstrap-linux.sh
-#   ./scripts/bootstrap-linux.sh --dry-run
-#   ./scripts/bootstrap-linux.sh --skip-runtimes
-#   ./scripts/bootstrap-linux.sh --manifest manifests/linux.ubuntu.packages.json
+#   bash scripts/bootstrap/linux/bootstrap.sh
 
 set -euo pipefail
 
@@ -47,7 +44,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       cat <<'EOF'
-Usage: ./scripts/bootstrap-linux.sh [options]
+Usage: bash scripts/bootstrap/linux/bootstrap.sh [options]
 
 Options:
   --manifest <path>   Use a specific manifest file.
@@ -68,7 +65,7 @@ done
 # --- Paths ------------------------------------------------------------------
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
 # --- Logging helpers ---------------------------------------------------------
 
@@ -89,6 +86,17 @@ require_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
     err "Required command not found: $1"
     exit 1
+  fi
+}
+
+run_privileged() {
+  if (( EUID == 0 )); then
+    run_cmd "$@"
+  else
+    if (( ! DRY_RUN )); then
+      require_cmd sudo
+    fi
+    run_cmd sudo "$@"
   fi
 }
 
@@ -169,7 +177,11 @@ detect_manifest_path() {
   local distro_like="${ID_LIKE:-}"
 
   case "$distro_id" in
-    ubuntu|debian|linuxmint|pop)
+    debian)
+      printf "%s/manifests/linux.debian.packages.json\n" "$REPO_ROOT"
+      return
+      ;;
+    ubuntu|linuxmint|pop)
       printf "%s/manifests/linux.ubuntu.packages.json\n" "$REPO_ROOT"
       return
       ;;
@@ -203,8 +215,9 @@ install_with_apt() {
     return
   fi
 
-  run_cmd sudo apt-get update
-  run_cmd sudo apt-get install -y "${packages[@]}"
+  require_cmd apt-get
+  run_privileged apt-get update
+  run_privileged apt-get install -y "${packages[@]}"
 }
 
 install_with_pacman() {
@@ -214,8 +227,45 @@ install_with_pacman() {
     return
   fi
 
-  run_cmd sudo pacman -Sy --noconfirm
-  run_cmd sudo pacman -S --noconfirm --needed "${packages[@]}"
+  require_cmd pacman
+  run_privileged pacman -Sy --noconfirm
+  run_privileged pacman -S --noconfirm --needed "${packages[@]}"
+}
+
+install_starship() {
+  local required_version="$1"
+  local bin_dir="$HOME/.local/bin"
+  local installed_version=""
+  local installer
+
+  export PATH="$bin_dir:$PATH"
+  if command -v starship >/dev/null 2>&1; then
+    installed_version="$(starship --version | awk 'NR == 1 { print $2 }')"
+    if [[ -n "$installed_version" ]] && dpkg --compare-versions "$installed_version" ge "$required_version"; then
+      ok "Starship $installed_version is already installed."
+      return
+    fi
+  fi
+
+  local -a installer_args=(--version "v$required_version" --bin-dir "$bin_dir" --yes)
+  if (( DRY_RUN )); then
+    run_cmd mkdir -p "$bin_dir"
+    run_cmd curl -fsSL https://starship.rs/install.sh -o '<temporary installer>'
+    run_cmd sh '<temporary installer>' "${installer_args[@]}"
+    return
+  fi
+
+  require_cmd curl
+  mkdir -p "$bin_dir"
+  installer="$(mktemp)"
+  if curl -fsSL https://starship.rs/install.sh -o "$installer" &&
+     sh "$installer" "${installer_args[@]}"; then
+    rm -f "$installer"
+  else
+    rm -f "$installer"
+    err "Could not install Starship $required_version."
+    return 1
+  fi
 }
 
 # --- Main -------------------------------------------------------------------
@@ -234,24 +284,29 @@ fi
 ok "Package manager: $PACKAGE_MANAGER"
 
 # `systemPackages` is the primary key; `packages` is retained for backward compatibility.
-mapfile -t SYSTEM_PACKAGES < <(manifest_get_list "$MANIFEST_PATH" "systemPackages")
-if [[ ${#SYSTEM_PACKAGES[@]} -eq 0 ]]; then
-  mapfile -t SYSTEM_PACKAGES < <(manifest_get_list "$MANIFEST_PATH" "packages")
+system_packages="$(manifest_get_list "$MANIFEST_PATH" "systemPackages")"
+if [[ -z "$system_packages" ]]; then
+  system_packages="$(manifest_get_list "$MANIFEST_PATH" "packages")"
 fi
 
-mapfile -t MISE_RUNTIMES < <(manifest_get_list "$MANIFEST_PATH" "miseRuntimes")
+mise_runtimes="$(manifest_get_list "$MANIFEST_PATH" "miseRuntimes")"
+starship_version="$(manifest_get_scalar "$MANIFEST_PATH" "starshipVersion")"
 
 if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
+  SYSTEM_PACKAGES=()
+  if [[ -n "$system_packages" ]]; then
+    mapfile -t SYSTEM_PACKAGES <<< "$system_packages"
+  fi
   step "Installing system packages"
   case "$PACKAGE_MANAGER" in
     apt)
-      require_cmd sudo
-      require_cmd apt-get
       install_with_apt "${SYSTEM_PACKAGES[@]}"
+      if [[ -n "$starship_version" ]]; then
+        step "Installing Starship"
+        install_starship "$starship_version"
+      fi
       ;;
     pacman)
-      require_cmd sudo
-      require_cmd pacman
       install_with_pacman "${SYSTEM_PACKAGES[@]}"
       ;;
     *)
@@ -265,13 +320,13 @@ fi
 
 if [[ "$SKIP_RUNTIMES" -eq 0 ]]; then
   step "Installing runtimes via mise"
-  if [[ ${#MISE_RUNTIMES[@]} -eq 0 ]]; then
+  if [[ -z "$mise_runtimes" ]]; then
     warn "No mise runtimes listed in manifest."
   elif command -v mise >/dev/null 2>&1; then
-    for runtime in "${MISE_RUNTIMES[@]}"; do
+    while IFS= read -r runtime; do
       run_cmd mise use --global "$runtime"
       ok "Installed runtime: $runtime"
-    done
+    done <<< "$mise_runtimes"
   else
     warn "mise is not installed or not on PATH; skipping runtimes."
     warn "Install mise first, then re-run this script or use --skip-runtimes."

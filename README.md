@@ -9,8 +9,8 @@ Personal workstation dotfiles managed with [chezmoi](https://www.chezmoi.io/).
 
 ## Status
 
-Windows is the primary tested installation path. Linux and other POSIX-related
-files are present, but they are experimental until explicitly validated.
+Windows is the primary workstation installation path. Debian 13 VPS setup is
+documented in the [Linux guide](doc/linux-posix.md#debian-13-vps).
 
 ## What this repository does
 
@@ -33,7 +33,7 @@ Windows bootstrap prepares the machine, but it does not automatically run
 | Platform    | Status           | Entrypoint                                | Documentation                                 |
 | ----------- | ---------------- | ----------------------------------------- | --------------------------------------------- |
 | Windows     | Primary / tested | `scripts/bootstrap/windows/bootstrap.ps1` | [Windows bootstrap](doc/windows-bootstrap.md) |
-| Linux       | Experimental     | `scripts/bootstrap/linux/bootstrap.sh`    | [Linux and POSIX status](doc/linux-posix.md)  |
+| Linux       | Debian 13 VPS, other setups experimental | `scripts/bootstrap/linux/bootstrap.sh` | [Linux and POSIX status](doc/linux-posix.md) |
 | Other POSIX | Experimental     | `install.sh`                              | [Linux and POSIX status](doc/linux-posix.md)  |
 
 ## Windows quick start

@@ -1,0 +1,12 @@
+{
+  "packageManager": "apt",
+  "systemPackages": [
+    "ca-certificates",
+    "curl",
+    "fzf",
+    "git",
+    "zsh"
+  ],
+  "starshipVersion": "1.27.0",
+  "miseRuntimes": []
+}

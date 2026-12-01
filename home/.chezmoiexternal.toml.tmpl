@@ -3,7 +3,14 @@
 {{- $hasScoop := lookPath "scoop" -}}
 {{- $hasUv := lookPath "uv" -}}
 
-{{ if not .ephemeral }}
+{{- if and (not $isWindows) (or (not .ephemeral) (and .headless (lookPath "zsh"))) }}
+[".zim/zimfw.zsh"]
+    type = "file"
+    url = "https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh"
+    refreshPeriod = "168h"
+{{- end }}
+
+{{ if and (not .ephemeral) (not (and (eq .chezmoi.os "linux") .headless)) }}
 
 {{/* --- Linux 专用工具下载 --- */}}
 {{- if eq .osid "linux-ubuntu" }}
@@ -23,15 +30,6 @@
 
 {{/* 删除了 [".local/bin/nvim"] 的 AppImage 下载，改由 Bob 管理 */}}
 
-{{- end }}
-
-{{/* --- Zsh 环境与插件 (非 Windows 平台) --- */}}
-{{- if not $isWindows }}
-# zimfw
-[".zim/zimfw.zsh"]
-    type = "file"
-        url = "https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh"
-        refreshPeriod = "168h"
 {{- end }}
 
 {{/* --- Nushell 来自 nushell/nu_scripts 的自定义补全 --- */}}
