@@ -44,7 +44,10 @@ amd64 and arm64. Neovim uses the Linux tarball, which works without FUSE.
 The VPS profile applies the repository's Yazi settings, keybindings and theme,
 then installs the declared Yazi plugins with `ya pkg install`. Zsh exposes the
 `yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
-Neovim uses its default settings.
+Chezmoi applies the repository's Neovim and LazyVim configuration as well.
+The bootstrap installs the C toolchain, Node.js, npm and Tree-sitter CLI for
+plugin builds and parser installation. LazyVim downloads missing plugins on
+the first Neovim launch. The Kitty-only mdmath plugin is omitted on the VPS.
 
 The bootstrap installs zoxide from Debian APT. In Zsh, `cd` can jump to
 previously visited directories, and `zy` opens a directory selected with fzf
