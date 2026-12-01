@@ -164,18 +164,34 @@ import sys
 with open(sys.argv[1], encoding="utf-8") as manifest:
     archives = json.load(manifest).get("releaseArchives", {})
 
-for entry in archives.get(sys.argv[2], []):
-    url = entry["url"]
-    checksum = entry["sha256"]
+architecture = sys.argv[2]
+for name, entry in archives.items():
+    asset = entry["assets"].get(architecture)
+    if asset is None:
+        print(f"  [warn] No {name} release archive for {architecture}.", file=sys.stderr)
+        continue
+    repository = entry["repository"]
+    version = entry["version"]
+    minimum = entry.get("minimumVersion", version)
+    filename = asset["file"]
+    checksum = asset["sha256"]
     commands = entry["commands"]
+    root = entry.get("archiveRoot", filename.removesuffix(".tar.gz").removesuffix(".zip"))
     if (
-        not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/releases/download/[\w.-]+/[\w.-]+\.(?:zip|tar\.gz)", url)
+        not re.fullmatch(r"[a-zA-Z0-9_-]+", name)
+        or not re.fullmatch(r"[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+", repository)
+        or not all(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value) for value in (version, minimum))
+        or not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:zip|tar\.gz)", filename)
         or not re.fullmatch(r"[0-9a-f]{64}", checksum)
+        or not re.fullmatch(r"\.|[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", root)
         or not commands
         or not all(re.fullmatch(r"(?:bin/)?[a-z0-9][a-z0-9_-]*", cmd) for cmd in commands)
     ):
-        raise SystemExit(f"Invalid release archive metadata: {url}")
-    print(url, checksum, *commands)
+        raise SystemExit(f"Invalid release archive metadata for {name}.")
+    if tuple(map(int, minimum.split("."))) > tuple(map(int, version.split("."))):
+        raise SystemExit(f"{name}: minimumVersion exceeds the release version.")
+    url = f"https://github.com/{repository}/releases/download/v{version}/{filename}"
+    print(name, minimum, url, checksum, root, *commands)
 PY
 }
 
@@ -262,64 +278,63 @@ install_with_pacman() {
   run_privileged pacman -S --noconfirm --needed "${packages[@]}"
 }
 
-install_starship() {
-  local required_version="$1"
-  local bin_dir="$HOME/.local/bin"
-  local installed_version=""
-  local installer
-
-  export PATH="$bin_dir:$PATH"
-  if command -v starship >/dev/null 2>&1; then
-    installed_version="$(starship --version | awk 'NR == 1 { print $2 }')"
-    if [[ -n "$installed_version" ]] && dpkg --compare-versions "$installed_version" ge "$required_version"; then
-      ok "Starship $installed_version is already installed."
-      return
-    fi
-  fi
-
-  local -a installer_args=(--version "v$required_version" --bin-dir "$bin_dir" --yes)
-  if (( DRY_RUN )); then
-    run_cmd mkdir -p "$bin_dir"
-    run_cmd curl -fsSL https://starship.rs/install.sh -o '<temporary installer>'
-    run_cmd sh '<temporary installer>' "${installer_args[@]}"
-    return
-  fi
-
-  require_cmd curl
-  mkdir -p "$bin_dir"
-  installer="$(mktemp)"
-  if curl -fsSL https://starship.rs/install.sh -o "$installer" &&
-     sh "$installer" "${installer_args[@]}"; then
-    rm -f "$installer"
-  else
-    rm -f "$installer"
-    err "Could not install Starship $required_version."
-    return 1
-  fi
+compatible_release_version() {
+  local minimum="$1"
+  shift
+  local executable output line version
+  local common_version=""
+  local pattern='(^|[[:space:]])v?([0-9]+\.[0-9]+\.[0-9]+)([-~][[:alnum:].-]+)?([[:space:]]|$)'
+  for executable in "$@"; do
+    output="$("$executable" --version 2>/dev/null)" || return 1
+    version=""
+    while IFS= read -r line; do
+      if [[ "$line" =~ $pattern ]]; then
+        version="${BASH_REMATCH[2]}"
+        if [[ -n "${BASH_REMATCH[3]}" ]]; then
+          version+="~${BASH_REMATCH[3]:1}"
+        fi
+        break
+      fi
+    done <<< "$output"
+    [[ -n "$version" ]] && dpkg --compare-versions "$version" ge "$minimum" || return 1
+    [[ -z "$common_version" || "$version" == "$common_version" ]] || return 1
+    common_version="$version"
+  done
+  printf '%s\n' "$common_version"
 }
 
 install_release_archive() (
-  local url="$1" checksum="$2"
-  shift 2
+  local name="$1" minimum="$2" url="$3" checksum="$4" root_dir="$5"
+  shift 5
   local archive="${url##*/}"
-  local root_dir="${archive%.tar.gz}"
-  root_dir="${root_dir%.zip}"
+  local archive_base="${archive%.tar.gz}"
   local release_dir="$HOME/.local/share/dotfiles/releases"
-  local destination="$release_dir/$root_dir-$checksum"
+  local destination="$release_dir/${archive_base%.zip}-$checksum"
   local bin_dir="$HOME/.local/bin"
-  local command_path launcher target temp_dir
+  local command_path launcher target temp_dir unpacked version
+  local -a executable_names=() release_paths=()
 
-  if (( DRY_RUN )); then
-    printf '  [dry-run] Install %s from %s into %s\n' "$*" "$url" "$bin_dir"
+  export PATH="$bin_dir:$PATH"
+  for command_path in "$@"; do
+    executable_names+=("${command_path##*/}")
+    release_paths+=("$destination/$command_path")
+  done
+  if version="$(compatible_release_version "$minimum" "${executable_names[@]}")"; then
+    ok "$name $version is already installed (minimum $minimum)."
     return
   fi
 
-  for command_path in "$@"; do
-    launcher="$bin_dir/${command_path##*/}"
+  if (( DRY_RUN )); then
+    printf '  [dry-run] Install %s (minimum %s) from %s into %s\n' "$name" "$minimum" "$url" "$bin_dir"
+    return
+  fi
+
+  for command_path in "${executable_names[@]}"; do
+    launcher="$bin_dir/$command_path"
     if [[ -e "$launcher" || -L "$launcher" ]]; then
       target="$(readlink "$launcher" || true)"
       if [[ "$target" != "$release_dir/"* ]]; then
-        warn "Keeping existing $launcher. Skipping release archive $archive."
+        warn "$launcher is locally managed. Move it aside to install $name (minimum $minimum)."
         return
       fi
     fi
@@ -329,32 +344,37 @@ install_release_archive() (
   if [[ ! -d "$destination" ]]; then
     temp_dir="$(mktemp -d "$release_dir/.download.XXXXXXXX")"
     trap 'rm -rf -- "$temp_dir"' EXIT
+    unpacked="$temp_dir/unpacked"
+    mkdir "$unpacked"
     curl --proto '=https' -fsSL "$url" -o "$temp_dir/$archive"
     if ! printf '%s  %s\n' "$checksum" "$temp_dir/$archive" | sha256sum --check --status; then
       err "SHA-256 verification failed for $archive."
       exit 1
     fi
     case "$archive" in
-      *.tar.gz) tar -xzf "$temp_dir/$archive" -C "$temp_dir" ;;
-      *.zip) unzip -q "$temp_dir/$archive" -d "$temp_dir" ;;
+      *.tar.gz) tar -xzf "$temp_dir/$archive" -C "$unpacked" ;;
+      *.zip) unzip -q "$temp_dir/$archive" -d "$unpacked" ;;
     esac
+    if [[ "$root_dir" != . ]]; then
+      unpacked="$unpacked/$root_dir"
+    fi
     for command_path in "$@"; do
-      if [[ ! -x "$temp_dir/$root_dir/$command_path" ]]; then
+      if [[ ! -x "$unpacked/$command_path" ]]; then
         err "Missing executable $command_path in $archive."
         exit 1
       fi
     done
-    mv -T -n "$temp_dir/$root_dir" "$destination"
+    mv -T -n "$unpacked" "$destination"
   fi
-  for command_path in "$@"; do
-    if [[ ! -x "$destination/$command_path" ]]; then
-      err "Missing executable $command_path in $destination."
-      exit 1
-    fi
+  if ! version="$(compatible_release_version "$minimum" "${release_paths[@]}")"; then
+    err "$archive does not provide matching executables for $name at version $minimum or newer."
+    exit 1
+  fi
+  for command_path in "${release_paths[@]}"; do
     launcher="$bin_dir/${command_path##*/}"
-    ln -sfnT "$destination/$command_path" "$launcher"
-    "$launcher" --version
+    ln -sfnT "$command_path" "$launcher"
   done
+  ok "Installed $name $version."
 )
 
 install_docker() (
@@ -471,7 +491,6 @@ if [[ -z "$system_packages" ]]; then
 fi
 
 mise_runtimes="$(manifest_get_list "$MANIFEST_PATH" "miseRuntimes")"
-starship_version="$(manifest_get_scalar "$MANIFEST_PATH" "starshipVersion")"
 docker_packages="$(manifest_get_list "$MANIFEST_PATH" "dockerPackages")"
 
 if (( WITH_DOCKER )) && [[ "$PACKAGE_MANAGER" != apt || -z "$docker_packages" || "$SKIP_PACKAGES" -eq 1 ]]; then
@@ -487,17 +506,13 @@ if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
   step "Installing system packages"
   case "$PACKAGE_MANAGER" in
     apt)
-      install_with_apt "${SYSTEM_PACKAGES[@]}"
-      if [[ -n "$starship_version" ]]; then
-        step "Installing Starship"
-        install_starship "$starship_version"
-      fi
       release_archives="$(manifest_release_archives "$MANIFEST_PATH" "$(dpkg --print-architecture)")"
+      install_with_apt "${SYSTEM_PACKAGES[@]}"
       if [[ -n "$release_archives" ]]; then
         step "Installing terminal tools"
-        while read -r archive_url archive_sha256 commands; do
+        while read -r tool_name minimum_version archive_url archive_sha256 archive_root commands; do
           read -r -a archive_commands <<< "$commands"
-          install_release_archive "$archive_url" "$archive_sha256" "${archive_commands[@]}"
+          install_release_archive "$tool_name" "$minimum_version" "$archive_url" "$archive_sha256" "$archive_root" "${archive_commands[@]}"
         done <<< "$release_archives"
       fi
       if [[ -n "$docker_packages" ]]; then

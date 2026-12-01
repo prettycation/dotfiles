@@ -12,30 +12,72 @@
     "zsh"
   ],
   "releaseArchives": {
-    "amd64": [
-      {
-        "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-x86_64.tar.gz",
-        "sha256": "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87",
-        "commands": ["bin/nvim"]
-      },
-      {
-        "url": "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-musl.zip",
-        "sha256": "9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d",
-        "commands": ["yazi", "ya"]
+    "starship": {
+      "repository": "starship/starship",
+      "version": "1.27.0",
+      "minimumVersion": "1.27.0",
+      "archiveRoot": ".",
+      "commands": [
+        "starship"
+      ],
+      "assets": {
+        "amd64": {
+          "file": "starship-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89"
+        },
+        "arm64": {
+          "file": "starship-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "341f5cbf24699fa0b27ec88965ad25f862ea09e15d35a543fd6ffdff1d2aa00d"
+        },
+        "armhf": {
+          "file": "starship-arm-unknown-linux-musleabihf.tar.gz",
+          "sha256": "33531a104304e8f36e1f78657039246ebb730e4c53a7ccdf8c94c0e3630bf6b4"
+        },
+        "i386": {
+          "file": "starship-i686-unknown-linux-musl.tar.gz",
+          "sha256": "3ccbd2aca8e8189f13272e71d51549001694bceb82191b28d009efe1ef597f7f"
+        },
+        "riscv64": {
+          "file": "starship-riscv64gc-unknown-linux-musl.tar.gz",
+          "sha256": "4cbf07f29f7610f4d031263bca5f5552b8bcbcf69c43e2ad225960b8082a0adb"
+        }
       }
-    ],
-    "arm64": [
-      {
-        "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-arm64.tar.gz",
-        "sha256": "8f1f64a0bdb97247034038c3823c6cbad5bdf9ecd5751b85494b71c3ee04c815",
-        "commands": ["bin/nvim"]
-      },
-      {
-        "url": "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-unknown-linux-musl.zip",
-        "sha256": "dd569daecaae914185f295634109295ccd25c1b42b02eb89a74f651970024f2e",
-        "commands": ["yazi", "ya"]
+    },
+    "neovim": {
+      "repository": "neovim/neovim",
+      "version": "0.12.6",
+      "commands": [
+        "bin/nvim"
+      ],
+      "assets": {
+        "amd64": {
+          "file": "nvim-linux-x86_64.tar.gz",
+          "sha256": "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87"
+        },
+        "arm64": {
+          "file": "nvim-linux-arm64.tar.gz",
+          "sha256": "8f1f64a0bdb97247034038c3823c6cbad5bdf9ecd5751b85494b71c3ee04c815"
+        }
       }
-    ]
+    },
+    "yazi": {
+      "repository": "sxyazi/yazi",
+      "version": "26.9.1",
+      "commands": [
+        "yazi",
+        "ya"
+      ],
+      "assets": {
+        "amd64": {
+          "file": "yazi-x86_64-unknown-linux-musl.zip",
+          "sha256": "9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d"
+        },
+        "arm64": {
+          "file": "yazi-aarch64-unknown-linux-musl.zip",
+          "sha256": "dd569daecaae914185f295634109295ccd25c1b42b02eb89a74f651970024f2e"
+        }
+      }
+    }
   },
   "dockerPackages": [
     "docker-ce",
@@ -44,6 +86,5 @@
     "docker-buildx-plugin",
     "docker-compose-plugin"
   ],
-  "starshipVersion": "1.27.0",
   "miseRuntimes": []
 }

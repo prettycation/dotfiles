@@ -33,10 +33,15 @@ logins, then starts a Zsh login session in the current terminal. The first
 interactive Zsh startup installs the Zim plugins. In a non-interactive session,
 the installer stops after the diff.
 
-On Debian amd64 and arm64, the bootstrap installs Neovim and Yazi (`yazi` and
-`ya`) from checksummed upstream release archives in `~/.local/bin`. Neovim
-uses the Linux tarball, which works without FUSE. The VPS profile leaves the
-workstation plugin configurations out of the deployment. Zsh exposes the
+The Debian manifest uses `releaseArchives` for Starship, Neovim and Yazi
+(`yazi` and `ya`). For each tool, `version` pins the download and
+`minimumVersion` sets the oldest installed version the bootstrap will reuse.
+When omitted, the minimum defaults to `version`. The installer verifies the
+architecture-specific SHA-256 before extracting an archive and adds the
+commands to `~/.local/bin`. Neovim and Yazi release archives are available on
+amd64 and arm64. Neovim uses the Linux tarball, which works without FUSE.
+
+The VPS profile uses the default Neovim and Yazi settings. Zsh exposes the
 `yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
 
 ### Optional Docker Engine
