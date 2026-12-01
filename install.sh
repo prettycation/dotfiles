@@ -64,7 +64,7 @@ confirm() {
 
 if "$vps"; then
   DOTFILES_HEADLESS=1 "$chezmoi" init "--source=$script_dir"
-  "$chezmoi" diff "--source=$script_dir"
+  "$chezmoi" diff --no-pager "--source=$script_dir"
   if [ ! -t 0 ] || ! confirm 'Apply the VPS configuration?'; then
     exit 0
   fi
