@@ -46,6 +46,10 @@ then installs the declared Yazi plugins with `ya pkg install`. Zsh exposes the
 `yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
 Neovim uses its default settings.
 
+The bootstrap installs zoxide from Debian APT. In Zsh, `cd` can jump to
+previously visited directories, and `zy` opens a directory selected with fzf
+in Yazi.
+
 Chezmoi applies the Atuin configuration and Catppuccin Mocha Mauve theme.
 In Zsh, Ctrl-R opens Atuin
 and the up arrow retains its normal history behavior. Atuin works with local
