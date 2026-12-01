@@ -51,18 +51,39 @@ else
   chezmoi=chezmoi
 fi
 
+confirm() {
+  printf '\n%s [y/N] ' "$1"
+  if ! IFS= read -r reply; then
+    return 1
+  fi
+  case "$reply" in
+    [yY]|[yY][eE][sS]) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 if "$vps"; then
   DOTFILES_HEADLESS=1 "$chezmoi" init "--source=$script_dir"
   "$chezmoi" diff "--source=$script_dir"
-  if [ -t 0 ]; then
-    printf '\nApply the VPS configuration? [y/N] '
-    if IFS= read -r reply; then
-      case "$reply" in
-        y|Y|yes|YES|Yes) exec "$chezmoi" apply "--source=$script_dir" ;;
-      esac
+  if [ ! -t 0 ] || ! confirm 'Apply the VPS configuration?'; then
+    exit 0
+  fi
+
+  printf '%s\n' 'Applying the VPS configuration...'
+  "$chezmoi" apply "--source=$script_dir"
+  printf '%s\n' 'VPS configuration applied.'
+
+  zsh_path="$(command -v zsh)"
+  login_shell="$(getent passwd "$(id -u)" | cut -d: -f7)"
+  if [ ! "$login_shell" -ef "$zsh_path" ] &&
+     confirm 'Set Zsh as the default shell for future SSH logins?'; then
+    if ! chsh -s "$zsh_path"; then
+      printf '%s\n' 'Could not change the default login shell.' >&2
     fi
   fi
-  exit 0
+
+  printf '%s\n' 'Starting Zsh...'
+  exec "$zsh_path" -l
 fi
 
 exec "$chezmoi" init "--source=$script_dir" "$@"

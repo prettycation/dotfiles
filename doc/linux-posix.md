@@ -27,17 +27,11 @@ sh install.sh --vps
 
 The installer prepares the dependencies, initializes chezmoi in headless mode,
 and shows the diff. Review changes to `~/.config/zsh` because chezmoi manages
-the directory as an exact set. Enter `y` to apply Zsh and Starship. In a
-non-interactive session, the installer stops after the diff.
-
-Run `zsh -l` to try the configuration. The first interactive Zsh startup
-installs the Zim plugins.
-
-Once Zsh starts successfully, set it as the default login shell if desired:
-
-```bash
-chsh -s "$(command -v zsh)"
-```
+the directory as an exact set. Enter `y` to apply Zsh and Starship. After
+applying, the installer offers to set Zsh as the default for future SSH
+logins, then starts a Zsh login session in the current terminal. The first
+interactive Zsh startup installs the Zim plugins. In a non-interactive session,
+the installer stops after the diff.
 
 ## Linux files
 
