@@ -1,7 +1,6 @@
 {
   "packageManager": "apt",
   "systemPackages": [
-    "atuin",
     "ca-certificates",
     "curl",
     "file",
@@ -13,6 +12,21 @@
     "zsh"
   ],
   "releaseArchives": {
+    "atuin": {
+      "repository": "atuinsh/atuin",
+      "version": "18.25.1",
+      "commands": ["atuin"],
+      "assets": {
+        "amd64": {
+          "file": "atuin-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "f2bc97588d5aa91f49b992298544e13776df044cb4baf606875c7cc8444e9e00"
+        },
+        "arm64": {
+          "file": "atuin-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "a76aff915be408f15eca033dfbd555bb8d1237e83b09562f7481636f7894555f"
+        }
+      }
+    },
     "starship": {
       "repository": "starship/starship",
       "version": "1.27.0",

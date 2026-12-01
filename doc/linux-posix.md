@@ -33,7 +33,7 @@ logins, then starts a Zsh login session in the current terminal. The first
 interactive Zsh startup installs the Zim plugins. In a non-interactive session,
 the installer stops after the diff.
 
-The Debian manifest uses `releaseArchives` for Starship, Neovim and Yazi
+The Debian manifest uses `releaseArchives` for Atuin, Starship, Neovim and Yazi
 (`yazi` and `ya`). For each tool, `version` pins the download and
 `minimumVersion` sets the oldest installed version the bootstrap will reuse.
 When omitted, the minimum defaults to `version`. The installer verifies the
@@ -46,8 +46,8 @@ then installs the declared Yazi plugins with `ya pkg install`. Zsh exposes the
 `yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
 Neovim uses its default settings.
 
-The bootstrap installs Atuin from Debian APT. Chezmoi applies the Atuin
-configuration and Catppuccin Mocha Mauve theme. In Zsh, Ctrl-R opens Atuin
+Chezmoi applies the Atuin configuration and Catppuccin Mocha Mauve theme.
+In Zsh, Ctrl-R opens Atuin
 and the up arrow retains its normal history behavior. Atuin works with local
 history immediately. Sync requires signing in to your Atuin account.
 
