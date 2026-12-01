@@ -95,15 +95,20 @@ Documents/**
 {{- end }}
 
 {{- if and (eq .chezmoi.os "linux") .headless }}
-# Keep a headless Linux deployment limited to the Zsh environment and prompt.
+# Keep a headless Linux deployment limited to the configured terminal tools.
 *
 .chezmoiscripts/**
+!.chezmoiscripts/linux/install-yazi-plugins.sh
 !.zshenv
 !.config
 .config/*
 !.config/zsh
 !.config/zsh/**
 !.config/starship.toml
+!.config/atuin
+!.config/atuin/**
+!.config/yazi
+!.config/yazi/**
 !.zim
 !.zim/zimfw.zsh
 !.cache

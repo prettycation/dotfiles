@@ -41,8 +41,15 @@ architecture-specific SHA-256 before extracting an archive and adds the
 commands to `~/.local/bin`. Neovim and Yazi release archives are available on
 amd64 and arm64. Neovim uses the Linux tarball, which works without FUSE.
 
-The VPS profile uses the default Neovim and Yazi settings. Zsh exposes the
+The VPS profile applies the repository's Yazi settings, keybindings and theme,
+then installs the declared Yazi plugins with `ya pkg install`. Zsh exposes the
 `yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
+Neovim uses its default settings.
+
+The bootstrap installs Atuin from Debian APT. Chezmoi applies the Atuin
+configuration and Catppuccin Mocha Mauve theme. In Zsh, Ctrl-R opens Atuin
+and the up arrow retains its normal history behavior. Atuin works with local
+history immediately. Sync requires signing in to your Atuin account.
 
 ### Optional Docker Engine
 

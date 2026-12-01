@@ -4,6 +4,7 @@
 {{- $hasDuckDB := lookPath "duckdb" -}}
 {{- $hasSqlite3 := lookPath "sqlite3" -}}
 {{- $hasSudo := lookPath "sudo" -}}
+{{- $useTv := or (not .headless) (lookPath "tv") -}}
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:smart-filter"
@@ -11,8 +12,10 @@ use = "yazi-rs/plugins:smart-filter"
 [[plugin.deps]]
 use = "yazi-rs/plugins:zoom"
 
+{{ if $useTv }}
 [[plugin.deps]]
 use = "cap153/tv"
+{{ end }}
 
 [[plugin.deps]]
 use = "KKV9/compress"

@@ -1,0 +1,39 @@
+{{- if and (eq .chezmoi.os "linux") .headless (lookPath "ya") -}}
+#!/bin/sh
+set -eu
+
+# Yazi dependencies: {{ includeTemplate "dot_config/yazi/package.toml.tmpl" . | sha256sum }}
+config_dir={{ joinPath .chezmoi.destDir ".config" "yazi" | quote }}
+staging_dir="$(mktemp -d)"
+trap 'rm -rf -- "$staging_dir"' EXIT
+
+# ya writes lock metadata back to package.toml. Let it update a temporary copy.
+state_dir="{{ .chezmoi.destDir }}/.local/state/yazi"
+mkdir -p "$state_dir"
+python3 - "$config_dir/package.toml" "$state_dir/dotfiles-packages.toml" > "$staging_dir/package.toml" <<'PY'
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+manifest, lock = map(Path, sys.argv[1:])
+declared = tomllib.loads(manifest.read_text())
+locked = tomllib.loads(lock.read_text()) if lock.exists() else {}
+for kind in ("plugin", "flavor"):
+    previous = {dep["use"]: dep for dep in locked.get(kind, {}).get("deps", [])}
+    for dep in declared.get(kind, {}).get("deps", []):
+        if "rev" not in dep:
+            dep = previous.get(dep["use"], dep)
+        print(f"[[{kind}.deps]]")
+        for key in ("use", "rev", "hash"):
+            if key in dep:
+                print(f"{key} = {json.dumps(dep[key])}")
+        print()
+PY
+for directory in plugins flavors; do
+  mkdir -p "$config_dir/$directory"
+  ln -s "$config_dir/$directory" "$staging_dir/$directory"
+done
+YAZI_CONFIG_HOME="$staging_dir" ya pkg install
+install -m 0600 "$staging_dir/package.toml" "$state_dir/dotfiles-packages.toml"
+{{- end }}
