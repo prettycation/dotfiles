@@ -33,6 +33,12 @@ logins, then starts a Zsh login session in the current terminal. The first
 interactive Zsh startup installs the Zim plugins. In a non-interactive session,
 the installer stops after the diff.
 
+On Debian amd64 and arm64, the bootstrap installs Neovim and Yazi (`yazi` and
+`ya`) from checksummed upstream release archives in `~/.local/bin`. Neovim
+uses the Linux tarball, which works without FUSE. The VPS profile leaves the
+workstation plugin configurations out of the deployment. Zsh exposes the
+`yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
+
 ### Optional Docker Engine
 
 The Debian package manifest lists required system tools and an optional Docker

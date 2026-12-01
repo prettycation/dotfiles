@@ -155,6 +155,30 @@ for item in value:
 PY
 }
 
+manifest_release_archives() {
+  python3 - "$1" "$2" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as manifest:
+    archives = json.load(manifest).get("releaseArchives", {})
+
+for entry in archives.get(sys.argv[2], []):
+    url = entry["url"]
+    checksum = entry["sha256"]
+    commands = entry["commands"]
+    if (
+        not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/releases/download/[\w.-]+/[\w.-]+\.(?:zip|tar\.gz)", url)
+        or not re.fullmatch(r"[0-9a-f]{64}", checksum)
+        or not commands
+        or not all(re.fullmatch(r"(?:bin/)?[a-z0-9][a-z0-9_-]*", cmd) for cmd in commands)
+    ):
+        raise SystemExit(f"Invalid release archive metadata: {url}")
+    print(url, checksum, *commands)
+PY
+}
+
 # --- Detect distro and manifest ---------------------------------------------
 
 detect_manifest_path() {
@@ -273,6 +297,65 @@ install_starship() {
     return 1
   fi
 }
+
+install_release_archive() (
+  local url="$1" checksum="$2"
+  shift 2
+  local archive="${url##*/}"
+  local root_dir="${archive%.tar.gz}"
+  root_dir="${root_dir%.zip}"
+  local release_dir="$HOME/.local/share/dotfiles/releases"
+  local destination="$release_dir/$root_dir-$checksum"
+  local bin_dir="$HOME/.local/bin"
+  local command_path launcher target temp_dir
+
+  if (( DRY_RUN )); then
+    printf '  [dry-run] Install %s from %s into %s\n' "$*" "$url" "$bin_dir"
+    return
+  fi
+
+  for command_path in "$@"; do
+    launcher="$bin_dir/${command_path##*/}"
+    if [[ -e "$launcher" || -L "$launcher" ]]; then
+      target="$(readlink "$launcher" || true)"
+      if [[ "$target" != "$release_dir/"* ]]; then
+        warn "Keeping existing $launcher. Skipping release archive $archive."
+        return
+      fi
+    fi
+  done
+
+  mkdir -p "$release_dir" "$bin_dir"
+  if [[ ! -d "$destination" ]]; then
+    temp_dir="$(mktemp -d "$release_dir/.download.XXXXXXXX")"
+    trap 'rm -rf -- "$temp_dir"' EXIT
+    curl --proto '=https' -fsSL "$url" -o "$temp_dir/$archive"
+    if ! printf '%s  %s\n' "$checksum" "$temp_dir/$archive" | sha256sum --check --status; then
+      err "SHA-256 verification failed for $archive."
+      exit 1
+    fi
+    case "$archive" in
+      *.tar.gz) tar -xzf "$temp_dir/$archive" -C "$temp_dir" ;;
+      *.zip) unzip -q "$temp_dir/$archive" -d "$temp_dir" ;;
+    esac
+    for command_path in "$@"; do
+      if [[ ! -x "$temp_dir/$root_dir/$command_path" ]]; then
+        err "Missing executable $command_path in $archive."
+        exit 1
+      fi
+    done
+    mv -T -n "$temp_dir/$root_dir" "$destination"
+  fi
+  for command_path in "$@"; do
+    if [[ ! -x "$destination/$command_path" ]]; then
+      err "Missing executable $command_path in $destination."
+      exit 1
+    fi
+    launcher="$bin_dir/${command_path##*/}"
+    ln -sfnT "$destination/$command_path" "$launcher"
+    "$launcher" --version
+  done
+)
 
 install_docker() (
   source /etc/os-release
@@ -408,6 +491,14 @@ if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
       if [[ -n "$starship_version" ]]; then
         step "Installing Starship"
         install_starship "$starship_version"
+      fi
+      release_archives="$(manifest_release_archives "$MANIFEST_PATH" "$(dpkg --print-architecture)")"
+      if [[ -n "$release_archives" ]]; then
+        step "Installing terminal tools"
+        while read -r archive_url archive_sha256 commands; do
+          read -r -a archive_commands <<< "$commands"
+          install_release_archive "$archive_url" "$archive_sha256" "${archive_commands[@]}"
+        done <<< "$release_archives"
       fi
       if [[ -n "$docker_packages" ]]; then
         if (( ! DRY_RUN && ! WITH_DOCKER )) && [[ -t 0 ]]; then
