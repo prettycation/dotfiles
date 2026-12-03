@@ -1,14 +1,112 @@
 # Linux and POSIX status
 
-Linux and other POSIX paths are currently experimental. They are useful for
-inspection and future validation, but they are not equivalent to the tested
-Windows bootstrap flow.
+The Debian 13 VPS path prepares Zsh, Zimfw and Starship. Other Linux and
+POSIX deployment paths are experimental.
+
+## Debian 13 VPS
+
+To bootstrap a fresh VPS from a Bash login shell, run the following as the
+account that will use the configuration. This downloads the entry script,
+installs Git and Python 3 if needed, and clones or fast-forwards the checkout
+under chezmoi's default source directory before starting the interactive
+installer. The default branch is `main`.
+
+```bash
+bootstrap=$(curl -fsSL https://raw.githubusercontent.com/prettycation/dotfiles/main/install-vps.sh) &&
+  bash -c "$bootstrap"
+```
+
+If curl is missing, install it first with `apt-get install -y ca-certificates curl`
+as root after `apt-get update`.
+
+### Existing checkout or manual setup
+
+On a minimal Debian system, install Git and the CA certificates as root:
+
+```bash
+apt-get update
+apt-get install -y ca-certificates git
+```
+
+Clone into chezmoi's default source directory and run the installer as the
+account that will use the configuration. The installer uses apt directly for
+root and uses sudo for other accounts. If you already initialized chezmoi,
+use your existing checkout.
+
+```bash
+source_dir="${XDG_DATA_HOME:-$HOME/.local/share}/chezmoi"
+git clone https://github.com/prettycation/dotfiles.git "$source_dir"
+cd "$source_dir"
+
+sh install.sh --vps
+```
+
+The installer prepares the dependencies, initializes chezmoi in headless mode,
+and shows the diff. Review changes to `~/.config/zsh` because chezmoi manages
+the directory as an exact set. Enter `y` to apply Zsh and Starship. After
+applying, the installer offers to set Zsh as the default for future SSH
+logins, then starts a Zsh login session in the current terminal. The first
+interactive Zsh startup installs the Zim plugins. In a non-interactive session,
+the installer stops after the diff.
+
+The Debian manifest uses `releaseArchives` for Atuin, Starship, Neovim and Yazi
+(`yazi` and `ya`). For each tool, `version` pins the download and
+`minimumVersion` sets the oldest installed version the bootstrap will reuse.
+When omitted, the minimum defaults to `version`. The installer verifies the
+architecture-specific SHA-256 before extracting an archive and adds the
+commands to `~/.local/bin`. Neovim and Yazi release archives are available on
+amd64 and arm64. Neovim uses the Linux tarball, which works without FUSE.
+
+The VPS profile applies the repository's Yazi settings, keybindings and theme,
+then installs the declared Yazi plugins with `ya pkg install`. Zsh exposes the
+`yy` directory-switching helper and defaults `EDITOR` to `nvim` when unset.
+Chezmoi applies the repository's Neovim and LazyVim configuration as well.
+The bootstrap installs the C toolchain, Node.js, npm and Tree-sitter CLI for
+plugin builds and parser installation. LazyVim downloads missing plugins on
+the first Neovim launch. The Kitty-only mdmath plugin is omitted on the VPS.
+
+The bootstrap installs zoxide from Debian APT. In Zsh, `cd` can jump to
+previously visited directories, and `zy` opens a directory selected with fzf
+in Yazi.
+
+Chezmoi applies the Atuin configuration and Catppuccin Mocha Mauve theme.
+In Zsh, Ctrl-R opens Atuin
+and the up arrow retains its normal history behavior. Atuin works with local
+history immediately. Sync requires signing in to your Atuin account.
+
+### Optional Docker Engine
+
+The Debian package manifest lists required system tools and an optional Docker
+package group. When the installer asks about Docker, enter `y` to add Docker's
+signing key and the Debian APT source, then install Docker Engine, the CLI,
+containerd, Compose and Buildx. Enter `n` or press Enter to skip Docker.
+
+The installer preserves existing Docker data and lets APT start the service
+using the system's normal policy. If conflicting distribution packages or a
+different Docker APT source are present, it reports them for manual resolution.
+On a minimal VPS, check that the daemon and plugins are available after install:
+
+```bash
+systemctl is-active docker
+docker compose version
+docker buildx version
+```
+
+From a non-interactive session, Docker installation is opt-in via the Linux
+bootstrap:
+
+```bash
+bash scripts/bootstrap/linux/bootstrap.sh --with-docker
+```
+
+See the [Docker Engine installation guide for Debian](https://docs.docker.com/engine/install/debian/).
 
 ## Linux files
 
 ```text
 scripts/bootstrap/linux/bootstrap.sh
 manifests/linux.arch.packages.json
+manifests/linux.debian.packages.json
 manifests/linux.ubuntu.packages.json
 ```
 
@@ -18,12 +116,12 @@ manifest. Review the script and manifests before running them on a real machine.
 For inspection only:
 
 ```bash
-./scripts/bootstrap/linux/bootstrap.sh --dry-run
+bash scripts/bootstrap/linux/bootstrap.sh --dry-run
 ```
 
 ## Other POSIX helper
 
-The top-level `install.sh` is a POSIX helper, not the tested installation path.
-It installs chezmoi if needed and then runs `chezmoi init --apply` against this
-repository source directory. Because it applies dotfiles immediately, review it
-carefully before using it on any machine with existing configuration.
+Run `sh install.sh` from the checkout to install chezmoi if needed and initialize
+the configuration. Use `sh install.sh --apply` to initialize and apply in one
+command. If your checkout is outside chezmoi's default source directory, pass
+`--source /path/to/checkout` to subsequent chezmoi commands.

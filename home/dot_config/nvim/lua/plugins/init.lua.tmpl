@@ -25,6 +25,10 @@ local imports = {
   { import = "plugins.editor" },
   { import = "plugins.completion"{{ $cond }} },
   { import = "plugins.preview"{{ $cond }} },
+  {{- if and (eq .chezmoi.os "linux") .headless }}
+  -- Keep graphical equation rendering out of the VPS plugin set.
+  { "hasser0/mdmath.nvim", enabled = false },
+  {{- end }}
   {{- if or $hasStylua $hasTaplo $hasTypstyle }}
   { import = "plugins.formatting"{{ $cond }} },
   {{- end }}

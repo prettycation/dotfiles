@@ -13,14 +13,14 @@ export PATH="$HOME/.local/share/bob/nvim-bin:$PATH"
 {{- $homeDir := .chezmoi.homeDir -}}
 {{- range $_, $relPath := list "bin" "go/bin" ".cargo/bin" ".local/bin" -}}
 {{    $path := joinPath $homeDir $relPath -}}
-{{-   if stat $path -}}
+{{-   if or (eq $relPath ".local/bin") (stat $path) -}}
 {{-     $paths = mustAppend $paths $path -}}
 {{-   end -}}
 {{- end -}}
 {{- if $paths -}}
 
 # 正常的家目录 bin 路径
-export PATH={{ toStrings $paths | join ":" }}:$PATH
+export PATH={{ toStrings $paths | join ":" | quote }}:$PATH
 {{ end }}
 
 # 把 path 和 PATH 标记成“去重变量”

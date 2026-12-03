@@ -16,6 +16,7 @@ format = """\
 [╭╴](fg:overlay0)\
 $os\
 $username\
+$hostname\
 $vcs\
 (\
     [at](fg:text) \
@@ -80,16 +81,11 @@ disabled = false
 show_always = true
 # aliases = { "corpuser034g" = "gao", "gaohuan" = "gao" }
 
-# [hostname]
-# ssh_only = false
-# format = "[@$hostname]($style) "
-# style = "bold fg:overlay1"
-# aliases = {
-#   "My-MacBook-Pro" = "mbp",
-#   "DESKTOP-XXXXXXX" = "wsl",
-#   "arch-devbox" = "arch"
-# }
-# disabled = false
+[hostname]
+ssh_only = true
+format = "[@$hostname]($style) "
+style = "bold fg:overlay1"
+disabled = false
 
 [os]
 format = "[$symbol]($style)"

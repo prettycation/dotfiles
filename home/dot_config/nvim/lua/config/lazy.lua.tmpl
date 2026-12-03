@@ -25,7 +25,7 @@ require("lazy").setup({
     { import = "lazyvim.plugins.extras.coding.yanky", cond = not vim.g.vscode },
 
     -- import/override with your plugins
-    {{- if stat $compiled }}
+    {{- if and (not (and (eq .chezmoi.os "linux") .headless)) (stat $compiled) }}
     { import = "plugins.compiled" },
     {{- else }}
     { import = "plugins.init" },
@@ -48,6 +48,10 @@ require("lazy").setup({
   }, -- automatically check for plugin updates
 
   performance = {
+    {{- if and (eq .chezmoi.os "linux") .headless }}
+    -- The Lua cache filenames can exceed NAME_MAX under versioned release paths.
+    cache = { enabled = false },
+    {{- end }}
     rtp = {
       -- disable some rtp plugins
       disabled_plugins = {

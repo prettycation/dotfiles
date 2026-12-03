@@ -40,6 +40,12 @@ alias ll='ls -lh --color=auto'
 alias la='ls -lAh --color=auto'
 {{- end }}
 
+{{- if and (eq .chezmoi.os "linux") .headless }}
+if command -v nvim >/dev/null 2>&1; then
+  export EDITOR="${EDITOR:-nvim}"
+fi
+{{- end }}
+
 {{ if lookPath "yazi" }}
 # Yazi 协同跳转
 yy() {

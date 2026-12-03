@@ -15,7 +15,7 @@ ZSH_HIGHLIGHT_STYLES[path]='fg=#94e2d5'             # Teal
 ZSH_HIGHLIGHT_STYLES[error]='fg=#f38ba8'            # Red
 
 # [Starship 提示符]
-{{- if lookPath "starship" }}
-eval "$(starship init zsh)"
-{{- end }}
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi
 {{- /* vim: set filetype=zsh: */}}

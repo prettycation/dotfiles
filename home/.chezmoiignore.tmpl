@@ -93,4 +93,35 @@ Documents/**
 .psqlrc
 .ssh/**
 {{- end }}
+
+{{- if and (eq .chezmoi.os "linux") .headless }}
+# Keep a headless Linux deployment limited to the configured terminal tools.
+*
+.chezmoiscripts/**
+!.chezmoiscripts/linux/install-yazi-plugins.sh
+!.zshenv
+!.config
+.config/*
+!.config/zsh
+!.config/zsh/**
+!.config/starship.toml
+!.config/atuin
+!.config/atuin/**
+!.config/yazi
+!.config/yazi/**
+!.config/nvim
+!.config/nvim/**
+!.zim
+!.zim/zimfw.zsh
+!.cache
+.cache/*
+!.cache/zsh
+!.cache/zsh/**
+!.local
+.local/*
+!.local/state
+.local/state/*
+!.local/state/zsh
+!.local/state/zsh/**
+{{- end }}
 {{- /* vim: set filetype=gitignore.chezmoitemplate: */}}
