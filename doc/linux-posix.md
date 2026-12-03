@@ -5,6 +5,23 @@ POSIX deployment paths are experimental.
 
 ## Debian 13 VPS
 
+To bootstrap a fresh VPS from a Bash login shell, run the following as the
+account that will use the configuration. This downloads the entry script,
+installs Git and Python 3 if needed, and clones or fast-forwards the checkout
+under chezmoi's default source directory before starting the interactive
+installer. Use the same branch in the URL and as the script argument.
+
+```bash
+branch=fix/debian-vps-zsh
+bootstrap=$(curl -fsSL "https://raw.githubusercontent.com/prettycation/dotfiles/$branch/install-vps.sh") &&
+  bash -c "$bootstrap" -- "$branch"
+```
+
+If curl is missing, install it first with `apt-get install -y ca-certificates curl`
+as root after `apt-get update`.
+
+### Existing checkout or manual setup
+
 On a minimal Debian system, install Git and the CA certificates as root:
 
 ```bash
