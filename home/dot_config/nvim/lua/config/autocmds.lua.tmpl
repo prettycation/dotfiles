@@ -177,9 +177,12 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 {{- end }}
 
-if not vim.g.vscode then
-{{- if and (eq .chezmoi.os "linux") (not .isWsl) }}
-
+{{- if and (eq .chezmoi.os "linux") (not .isWsl) (not .headless) }}
+if not vim.g.vscode
+  and not vim.env.SSH_CONNECTION
+  and (vim.env.WAYLAND_DISPLAY or vim.env.DISPLAY)
+  and vim.fn.executable("fcitx5-remote") == 1
+then
   -- Fcitx5 输入法自动切换
   -- 离开插入模式关闭输入法，回到插入模式恢复之前的状态
   local fcitx5_group = vim.api.nvim_create_augroup("Fcitx5Shell", { clear = true })
@@ -211,8 +214,10 @@ if not vim.g.vscode then
       end
     end,
   })
+end
 {{- end }}
 
+if not vim.g.vscode then
   -- 退出 nvim 后恢复默认光标
   vim.api.nvim_create_autocmd("VimLeave", {
     group = vim.api.nvim_create_augroup("RestoreCursor", { clear = true }),
