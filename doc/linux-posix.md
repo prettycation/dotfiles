@@ -9,12 +9,11 @@ To bootstrap a fresh VPS from a Bash login shell, run the following as the
 account that will use the configuration. This downloads the entry script,
 installs Git and Python 3 if needed, and clones or fast-forwards the checkout
 under chezmoi's default source directory before starting the interactive
-installer. Use the same branch in the URL and as the script argument.
+installer. The default branch is `main`.
 
 ```bash
-branch=fix/debian-vps-zsh
-bootstrap=$(curl -fsSL "https://raw.githubusercontent.com/prettycation/dotfiles/$branch/install-vps.sh") &&
-  bash -c "$bootstrap" -- "$branch"
+bootstrap=$(curl -fsSL https://raw.githubusercontent.com/prettycation/dotfiles/main/install-vps.sh) &&
+  bash -c "$bootstrap"
 ```
 
 If curl is missing, install it first with `apt-get install -y ca-certificates curl`
