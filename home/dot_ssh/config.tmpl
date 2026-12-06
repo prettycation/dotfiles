@@ -23,3 +23,8 @@ Host ubuntu
 Host windows
   HostName windows
   User Mashiro
+
+{{- if and .personal (eq .chezmoi.os "windows") }}
+
+{{ (bitwarden "item" "ssh-config-windows").notes | trim }}
+{{- end }}

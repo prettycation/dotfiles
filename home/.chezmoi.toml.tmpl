@@ -82,9 +82,9 @@
 {{- end -}}
 
 {{- if and $personal (env "BW_SESSION") -}}
-    {{- $outlookItem := bitwarden "item" "outlook" -}}
+    {{- $outlookItem := bitwarden "item" "chezmoi-outlook" -}}
     {{- $gmailItem := bitwarden "item" "googlemail" -}}
-    {{- $qmailItem := bitwarden "item" "qq" -}}
+    {{- $qmailItem := bitwarden "item" "chezmoi-qq" -}}
 
     {{- $kpItem := bitwarden "item" "keepassxc" -}}
     {{- $wdItem := bitwarden "item" "windowshellopin" -}}
