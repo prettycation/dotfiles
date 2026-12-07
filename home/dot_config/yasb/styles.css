@@ -175,12 +175,14 @@
 
 /* --- 活动窗口 --- */
 .active-window-widget {
-  padding: 0 12px; /* 活动窗口标题左右内边距 */
+  padding: 0 8px; /* 活动窗口标题左右内边距 */
   border-radius: 8px; /* 活动窗口组件圆角 */
   background-color: var(--mauve); /* 活动窗口组件背景色 */
 }
 
 .active-window-widget .label {
+  min-width: 48px; /* 进程名区域的最小宽度 */
+  qproperty-alignment: AlignCenter;
   color: var(--base); /* 活动窗口标题文字颜色 */
   font-family: Arial; /* 活动窗口标题字体 */
   font-size: 14px; /* 活动窗口标题字号 */
@@ -214,8 +216,7 @@
   background: var(--surface0);
 }
 
-.systray .button:hover,
-.systray .unpinned-visibility-btn:hover {
+.systray .button:hover {
   background-color: var(--surface2) !important;
 }
 
@@ -318,16 +319,16 @@
 
 /* --- Center Powerline 中心组合 --- */
 /* 结构：
-   pl_outer_l |
+   左箭头 |
    wifi | brightness |
    pl_weather_l | weather | pl_weather_r |
-   pl_power_l   | power_menu | pl_power_r |
-   pl_clock_l   | clock | pl_clock_r |
+   pl_power_l | power_menu | pl_power_r |
+   pl_clock_l | clock | pl_clock_r |
    cava |
-   pl_outer_r
+   右箭头
 
    说明：
-   1. Powerline 分隔符由 CustomWidget 提供。
+   1. 内部分隔符使用双色三角，外边框和端头共用分组底图。
    2. 左黑臂放 WiFi / Brightness，只显示图标。
    3. 中间保留 weather / power_menu / clock 的彩色 Powerline 主体。
    4. 右黑臂放 Cava 音频可视化。
@@ -335,8 +336,6 @@
 */
 
 /* 清空中心 Powerline 相关 widget 外框 */
-.container-center .pl-outer-l,
-.container-center .pl-outer-r,
 .container-center .pl-weather-l,
 .container-center .pl-weather-r,
 .container-center .pl-power-l,
@@ -356,15 +355,6 @@
   background: transparent;
 }
 
-/* 外层箭头容器保持透明，否则外壳箭头会被底座吃掉 */
-.container-center .pl-outer-l .widget-container,
-.container-center .pl-outer-r .widget-container {
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
 
 /* 内部组件统一使用 surface0 底座，形成左右黑臂和中间承托层 */
 .container-center .wifi-widget .widget-container,
@@ -402,8 +392,6 @@
 }
 
 /* Powerline 分隔符基础样式 */
-.container-center .pl-outer-l .label,
-.container-center .pl-outer-r .label,
 .container-center .pl-weather-l .label,
 .container-center .pl-weather-r .label,
 .container-center .pl-power-l .label,
@@ -421,35 +409,11 @@
 
 /* Powerline 字符与主体之间的像素咬合补偿 */
 /* 注意：这里改的是 QLabel 的 margin，不是 widget 本体的 margin-right */
-.container-center .pl-outer-l .label,
 .container-center .pl-weather-l .label,
-.container-center .pl-power-l .label,
-.container-center .pl-clock-l .label {
-  margin-right: -1px;
-}
-
-.container-center .pl-outer-r .label,
 .container-center .pl-weather-r .label,
 .container-center .pl-power-r .label,
 .container-center .pl-clock-r .label {
   margin-left: -1px;
-}
-
-/* ---------- Outer Shell:  [左黑臂 + 彩色主体 + 右黑臂]  ---------- */
-
-.container-center .pl-outer-l .label,
-.container-center .pl-outer-r .label {
-  color: var(--surface0);
-  background: transparent;
-}
-
-.container-center .pl-outer-l .label {
-  margin-right: -1px; /* 左外壳箭头与左黑臂咬合 */
-}
-
-.container-center .pl-outer-r .label {
-  margin-left: -1px; /* 右外壳箭头与右黑臂咬合 */
-  padding-right: 4px; /* 整组和 media 的距离；不需要可改为 0 */
 }
 
 /* ---------- Left Arm: WiFi / Brightness，只显示图标 ---------- */
@@ -489,6 +453,33 @@
   color: var(--text);
 }
 
+/* 彩色底由外层绘制，悬浮淡化只作用于其中的标题和图标。 */
+.container-center .weather-widget,
+.container-center .power-menu-widget,
+.container-center .clock-widget {
+  padding: 1px 0;
+  background-clip: content;
+}
+
+.container-center .weather-widget {
+  background: var(--pink);
+}
+
+.container-center .power-menu-widget {
+  background: var(--blue);
+}
+
+.container-center .clock-widget {
+  background: var(--text);
+}
+
+.container-center .weather-widget .widget-container,
+.container-center .power-menu-widget .widget-container,
+.container-center .clock-widget .widget-container {
+  padding: 0;
+  background: transparent;
+}
+
 /* ---------- Weather:  <span>{icon}</span> 24°C  ---------- */
 
 .container-center .pl-weather-l .label {
@@ -497,7 +488,6 @@
 
 .container-center .weather-widget .icon {
   color: var(--base);
-  background: var(--pink);
   font-family: "JetBrainsMono NF", "JetBrainsMono NFP", Arial, sans-serif;
   font-size: 14px;
   font-weight: 900;
@@ -509,7 +499,6 @@
 
 .container-center .weather-widget .label {
   color: var(--base);
-  background: var(--pink);
   font-family: "JetBrainsMono NF", "JetBrainsMono NFP", Arial, sans-serif;
   font-size: 15px;
   font-weight: 900;
@@ -524,21 +513,11 @@
   padding-right: 2px; /* 天气 -> 电源 的距离；更紧改为 1px，更松改为 4px */
 }
 
-/* ---------- Power:    ---------- */
-
-.container-center .pl-power-l .label {
-  color: var(--blue);
-}
-
-.container-center .power-menu-widget {
-  border: none !important;
-  background: transparent !important;
-}
+/* ---------- Power ---------- */
 
 .container-center .power-menu-widget .label,
 .container-center .power-menu-widget .label.power-button {
   color: var(--base) !important;
-  background: var(--blue) !important;
   font-family: "JetBrainsMono NF", "JetBrainsMono NFP", Arial, sans-serif;
   font-size: 17px;
   font-weight: 900;
@@ -556,15 +535,10 @@
   padding-right: 1px; /* 电源 -> 时钟 的距离；更紧改为 0，更松改为 3px */
 }
 
-/* ---------- Clock:  01:01  ---------- */
-
-.container-center .pl-clock-l .label {
-  color: var(--text);
-}
+/* ---------- Clock ---------- */
 
 .container-center .clock-widget .label {
   color: var(--base);
-  background: var(--text);
   font-family: Arial, "JetBrainsMono NF", sans-serif;
   font-size: 15px;
   font-weight: 900;
@@ -618,6 +592,37 @@
 
 .media-widget .btn:hover {
   color: var(--crust);
+}
+
+/* 淡化内部内容，外框和色块由父组件绘制。 */
+.container-center .wifi-widget .widget-container,
+.container-center .brightness-widget .widget-container,
+.container-center .weather-widget .widget-container,
+.container-center .power-menu-widget .widget-container,
+.container-center .clock-widget .widget-container,
+.container-right .pl-network-body .traffic-widget .widget-container,
+.container-right .pl-resource-body .cpu-widget .widget-container,
+.container-right .pl-resource-body .memory-widget .widget-container,
+.container-right .pl-resource-body .disk-widget .widget-container,
+.container-right .pl-audio-body .volume-widget .widget-container,
+.container-right .pl-notification-end .notification-widget .widget-container {
+  opacity: 1;
+  transition: opacity 100ms ease;
+}
+
+.media-widget .btn:hover,
+.systray .unpinned-visibility-btn:hover,
+.container-center .wifi-widget .widget-container:hover,
+.container-center .brightness-widget .widget-container:hover,
+.container-center .weather-widget .widget-container:hover,
+.container-center .power-menu-widget .widget-container:hover,
+.container-center .clock-widget .widget-container:hover,
+.container-right .pl-network-body .traffic-widget .widget-container:hover,
+.container-right .pl-resource-body .cpu-widget .widget-container:hover,
+.container-right .pl-resource-body .memory-widget .widget-container:hover,
+.container-right .pl-resource-body .disk-widget .widget-container:hover,
+.container-right .pl-audio-body .volume-widget .widget-container:hover,
+.container-right .pl-notification-end .notification-widget .widget-container:hover {
   opacity: 0.8;
 }
 
@@ -652,6 +657,169 @@
   font-weight: bold;
   text-shadow: 1px 1px 3px black;
   /* YASB v2: 迁移自 config.yaml label_shadow: offset [1, 1], radius 3, color black。 */
+}
+
+/* XPM 为纯文本图像，端头和横边在同一张图中绘制。 */
+.pl-left-body {
+  margin-right: 6px;
+  border: solid transparent;
+  border-width: 2px 16px 2px 8px;
+  border-image: url("powerline/left-frame.xpm") 8 64 8 32 stretch stretch;
+}
+
+.pl-center-body {
+  border: solid transparent;
+  border-width: 2px 16px;
+  border-image: url("powerline/center-frame.xpm") 8 64 8 64 stretch stretch;
+}
+
+.container-left .pl-left-body .glazewm-workspaces,
+.container-left .pl-left-body .active-window-widget,
+.container-left .pl-left-body .systray {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.container-left .pl-left-body .glazewm-workspaces {
+  background-color: #2b2c3d;
+}
+
+.container-left .pl-left-body .systray {
+  background-color: var(--surface0);
+}
+
+.container-left .powerline .label {
+  color: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 16px;
+  max-width: 16px;
+}
+
+.container-left .pl-workspaces-window .label {
+  border-image: url("powerline/workspaces-window.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-left .pl-window-tray .label {
+  border-image: url("powerline/window-tray.xpm") 0 0 0 0 stretch stretch;
+}
+
+.pl-network-body {
+  margin-left: 6px;
+  border: solid transparent;
+  border-width: 2px 16px;
+  border-image: url("powerline/network.xpm") 8 64 8 64 stretch stretch;
+}
+
+.pl-network-body:hover {
+  border-image: url("powerline/network-hover.xpm") 8 64 8 64 stretch stretch;
+}
+
+.pl-resource-body {
+  border-image: url("powerline/resources.xpm") 0 0 0 0 stretch stretch;
+}
+
+.pl-audio-body {
+  border: solid transparent;
+  border-width: 2px 16px;
+  border-image: url("powerline/audio.xpm") 8 64 8 64 stretch stretch;
+}
+
+.pl-audio-body:hover {
+  border-image: url("powerline/audio-hover.xpm") 8 64 8 64 stretch stretch;
+}
+
+.pl-notification-end {
+  border: solid transparent;
+  border-width: 2px 8px 2px 0;
+  border-image: url("powerline/notifications.xpm") 8 32 8 0 stretch stretch;
+}
+
+.container-right .pl-network-body .traffic-widget,
+.container-right .pl-resource-body .cpu-widget,
+.container-right .pl-resource-body .memory-widget,
+.container-right .pl-resource-body .disk-widget,
+.container-right .pl-audio-body .volume-widget,
+.container-right .pl-audio-body .media-widget,
+.container-right .pl-notification-end .notification-widget,
+.container-right .pl-notification-end .notification-widget .widget-container {
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.container-right .pl-resource-body .cpu-widget,
+.container-right .pl-resource-body .memory-widget,
+.container-right .pl-resource-body .disk-widget {
+  padding: 0 7px;
+  border: 2px solid transparent;
+}
+
+.container-right .pl-resource-body .cpu-widget:hover,
+.container-right .pl-resource-body .memory-widget:hover,
+.container-right .pl-resource-body .disk-widget:hover {
+  background-color: var(--surface1);
+}
+
+.container-right .pl-resource-body .cpu-widget:hover {
+  border-color: var(--green);
+}
+
+.container-right .pl-resource-body .memory-widget:hover {
+  border-color: var(--yellow);
+}
+
+.container-right .pl-resource-body .disk-widget:hover {
+  border-color: var(--sapphire);
+}
+
+.container-right .pl-audio-body .media-widget .label,
+.container-right .pl-audio-body .media-widget .btn {
+  color: var(--maroon);
+}
+
+.container-right .pl-notification-end .notification-widget:hover .label {
+  color: var(--pink);
+}
+
+/* 中间分隔符使用直线三角形，保留天气和时钟的反向凹口。 */
+.container-center .pl-weather-l .label,
+.container-center .pl-weather-r .label,
+.container-center .pl-power-l .label,
+.container-center .pl-power-r .label,
+.container-center .pl-clock-l .label,
+.container-center .pl-clock-r .label {
+  min-width: 14px;
+  max-width: 14px;
+  color: transparent;
+  margin: 0;
+  padding: 0;
+}
+
+.container-center .pl-weather-l .label {
+  border-image: url("powerline/center-weather-l.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-center .pl-weather-r .label {
+  border-image: url("powerline/center-weather-r.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-center .pl-power-l .label {
+  border-image: url("powerline/center-power-l.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-center .pl-power-r .label {
+  border-image: url("powerline/center-power-r.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-center .pl-clock-l .label {
+  border-image: url("powerline/center-clock-l.xpm") 0 0 0 0 stretch stretch;
+}
+
+.container-center .pl-clock-r .label {
+  border-image: url("powerline/center-clock-r.xpm") 0 0 0 0 stretch stretch;
 }
 
 /* ==============================================================================
@@ -833,6 +1001,116 @@
 
 .traffic-menu .internet-info.disconnected {
   color: var(--red);
+}
+
+/* 两枚图标共用字体、字号与居中对齐。 */
+.container-center .wifi-widget .icon,
+.container-center .wifi-widget .label,
+.container-center .brightness-widget .icon,
+.container-center .brightness-widget .label {
+  font-family: "Segoe Fluent Icons";
+  font-size: 17px;
+  font-weight: 400;
+  min-width: 22px;
+  padding: 0;
+  qproperty-alignment: AlignCenter;
+}
+
+.container-center .wifi-widget .icon,
+.container-center .wifi-widget .label {
+  color: var(--teal);
+  padding-top: 2px;
+}
+
+.container-center .brightness-widget .icon,
+.container-center .brightness-widget .label {
+  color: var(--yellow);
+  padding-top: 2px;
+}
+
+.container-center .wifi-widget:hover .icon,
+.container-center .wifi-widget:hover .label {
+  color: var(--sky);
+}
+
+.container-center .brightness-widget:hover .icon,
+.container-center .brightness-widget:hover .label {
+  color: var(--peach);
+}
+
+/* 亮度弹窗 */
+.brightness-menu {
+  min-width: 260px;
+  background-color: var(--mantle);
+  border: 1px solid var(--surface1);
+  border-radius: 8px;
+}
+
+.brightness-menu .monitor-row {
+  margin: 9px 10px;
+}
+
+.brightness-menu .monitor-title {
+  background-color: var(--surface0);
+  color: var(--text);
+  font-family: "Segoe UI";
+  font-size: 14px;
+  font-weight: 700;
+  padding: 7px 10px 1px;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.brightness-menu .monitor-subtitle {
+  background-color: var(--surface0);
+  color: var(--subtext1);
+  font-family: "Segoe UI";
+  font-size: 11px;
+  padding: 1px 10px 7px;
+  margin-bottom: 8px;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.brightness-menu .slider-rows {
+  background-color: var(--surface0);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.brightness-menu .slider-row {
+  margin: 3px 0;
+}
+
+.brightness-menu .slider-icon {
+  font-family: "Segoe Fluent Icons";
+  font-size: 16px;
+  color: var(--yellow);
+}
+
+.brightness-menu .brightness-slider::groove:horizontal,
+.brightness-menu .contrast-slider::groove:horizontal {
+  height: 5px;
+  border-radius: 2px;
+  background-color: var(--surface2);
+}
+
+.brightness-menu .brightness-slider::sub-page:horizontal {
+  background-color: var(--yellow);
+  border-radius: 2px;
+}
+
+.brightness-menu .contrast-slider::sub-page:horizontal {
+  background-color: var(--lavender);
+  border-radius: 2px;
+}
+
+.brightness-menu .brightness-slider::handle:horizontal,
+.brightness-menu .contrast-slider::handle:horizontal {
+  width: 13px;
+  margin: -4px 0;
+  border-radius: 6px;
+  background-color: var(--text);
 }
 
 /* --- 3. WiFi Menu (WiFi 弹窗) --- */

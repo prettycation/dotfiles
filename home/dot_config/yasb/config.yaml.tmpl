@@ -43,13 +43,23 @@ bars:
 
     widgets:
       left: # 左侧组件，从左到右排列
-        - "glazewm_workspaces" # GlazeWM 工作区
-        - "active_window" # 当前活动窗口标题
-        - "systray" # 系统托盘
+        - "left_body"
 
-      center: # 中间组件；黑色外壳 + 左右黑臂 + Powerline 主体；Powerline 分隔符使用 CustomWidget 独立承担
-        - "pl_outer_l" # 整组左侧黑色外壳箭头
+      center: # 中间 Powerline 组件共用一圈外框
+        - "center_body"
 
+      right: # 右侧组件，从左到右排列
+        - "network_body"
+        - "resource_body"
+        - "audio_body"
+        - "notification_end"
+
+widgets:
+  center_body:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-center-body
+      widgets:
         - "wifi" # 左黑臂：WiFi，只显示图标
         - "brightness" # 左黑臂：亮度，只显示图标
 
@@ -66,18 +76,49 @@ bars:
         - "pl_clock_r" # 时钟右侧 Powerline 分隔符
 
         - "cava" # 右黑臂：Cava 音频可视化
-        - "pl_outer_r" # 整组右侧黑色外壳箭头
 
-      right: # 右侧组件，从左到右排列
+  network_body:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-network-body
+      widgets:
         - "traffic" # 网络流量
+
+  resource_body:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-resource-body
+      widgets:
         - "cpu" # CPU 使用率
         - "memory" # 内存使用率
         - "disk" # 磁盘使用率
+
+  audio_body:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-audio-body
+      widgets:
         - "volume" # 音量
         - "media" # 媒体播放信息
+
+  left_body:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-left-body
+      widgets:
+        - "glazewm_workspaces" # GlazeWM 工作区
+        - "pl_workspaces_window" # 工作区 → 活动窗口
+        - "active_window" # 当前活动窗口标题
+        - "pl_window_tray" # 活动窗口 → 系统托盘
+        - "systray" # 系统托盘
+
+  notification_end:
+    type: yasb.grouper.GrouperWidget
+    options:
+      class_name: pl-notification-end
+      widgets:
         - "notifications" # 通知数量
 
-widgets:
   glazewm_workspaces:
     type: "glazewm.workspaces.GlazewmWorkspacesWidget" # GlazeWM 工作区组件
     options:
@@ -103,7 +144,7 @@ widgets:
     options:
       label: "{win[process][name]}" # 默认显示进程名
       label_alt: "{win[title]}" # 替代显示窗口标题
-      label_no_window: "" # 没有窗口时显示的内容
+      label_no_window: "桌面" # 空工作区沿用进程名色块
       label_icon: false # 是否显示窗口应用图标
       label_icon_size: 12 # 窗口图标大小；label_icon 为 false 时不显示
       max_length: 50 # 文本最大长度
@@ -154,13 +195,15 @@ widgets:
   pl_power_l:
     type: "yasb.custom.CustomWidget" # 电源菜单左侧 Powerline 分隔符
     options:
-      class_name: "pl-power-l" # 绑定 styles.css 中的 .pl-power-l 样式
-      label: "" # 左箭头，连接透明背景与电源菜单主体
-      tooltip: false # 不显示 tooltip
+      class_name: "pl-power-l"
+      label: ""
+      tooltip: false
+      exec_options:
+        run_interval: 0
       callbacks:
-        on_left: "do_nothing" # 禁用点击行为
-        on_middle: "do_nothing" # 禁用点击行为
-        on_right: "do_nothing" # 禁用点击行为
+        on_left: "do_nothing"
+        on_middle: "do_nothing"
+        on_right: "do_nothing"
 
   pl_power_r:
     type: "yasb.custom.CustomWidget" # 电源菜单右侧 Powerline 分隔符
@@ -174,15 +217,17 @@ widgets:
         on_right: "do_nothing" # 禁用点击行为
 
   pl_clock_l:
-    type: "yasb.custom.CustomWidget" # 时钟左侧 inverse divider
+    type: "yasb.custom.CustomWidget" # 时钟左侧 Powerline 分隔符
     options:
-      class_name: "pl-clock-l" # 绑定 styles.css 中的 .pl-clock-l 样式
-      label: "" # inverse divider
-      tooltip: false # 不显示 tooltip
+      class_name: "pl-clock-l"
+      label: ""
+      tooltip: false
+      exec_options:
+        run_interval: 0
       callbacks:
-        on_left: "do_nothing" # 禁用点击行为
-        on_middle: "do_nothing" # 禁用点击行为
-        on_right: "do_nothing" # 禁用点击行为
+        on_left: "do_nothing"
+        on_middle: "do_nothing"
+        on_right: "do_nothing"
 
   pl_clock_r:
     type: "yasb.custom.CustomWidget" # 时钟右侧 Powerline 分隔符
@@ -195,23 +240,28 @@ widgets:
         on_middle: "do_nothing" # 禁用点击行为
         on_right: "do_nothing" # 禁用点击行为
 
-  pl_outer_l:
+  # 左右两组的 Powerline 分隔符
+  pl_workspaces_window:
     type: "yasb.custom.CustomWidget"
     options:
-      class_name: "pl-outer-l"
-      label: ""
+      class_name: "powerline pl-workspaces-window"
+      label: ""
       tooltip: false
+      exec_options:
+        run_interval: 0
       callbacks:
         on_left: "do_nothing"
         on_middle: "do_nothing"
         on_right: "do_nothing"
 
-  pl_outer_r:
+  pl_window_tray:
     type: "yasb.custom.CustomWidget"
     options:
-      class_name: "pl-outer-r"
-      label: ""
+      class_name: "powerline pl-window-tray"
+      label: ""
       tooltip: false
+      exec_options:
+        run_interval: 0
       callbacks:
         on_left: "do_nothing"
         on_middle: "do_nothing"
@@ -472,12 +522,12 @@ widgets:
   wifi:
     type: "yasb.wifi.WifiWidget" # WiFi 组件；放在中心左黑臂，只显示图标
     options:
-      label: "<span>󰖩</span>" # 默认只显示 WiFi 图标
-      label_alt: "<span>󰖩</span>" # 替代状态也只显示图标，避免显示 SSID
+      label: "<span></span>" # 默认只显示 WiFi 图标
+      label_alt: "<span></span>" # 替代状态也只显示图标，避免显示 SSID
       update_interval: 5000 # WiFi 状态更新间隔，单位毫秒
       ethernet_label: "<span>{wifi_icon}</span>" # 有线网络时也只显示图标
       ethernet_label_alt: "<span>{wifi_icon}</span>" # 有线网络替代状态也只显示图标
-      ethernet_icon: "\ueba9" # 有线网络图标
+      ethernet_icon: "\ue839" # 有线网络图标
       get_exact_wifi_strength: false # 不获取精确 WiFi 强度，避免额外位置权限需求
       hide_if_ethernet: false # 有线网络时不隐藏
       callbacks:
@@ -504,8 +554,8 @@ widgets:
   brightness:
     type: "yasb.brightness.BrightnessWidget" # 亮度组件；放在中心左黑臂，只显示图标
     options:
-      label: "<span>󱩎</span>" # 默认只显示亮度图标
-      label_alt: "<span>󱩎</span>" # 替代状态也只显示图标
+      label: "<span></span>" # 默认只显示亮度图标
+      label_alt: "<span></span>" # 替代状态也只显示图标
       tooltip: false # 不显示 tooltip
       scroll_step: 5 # 鼠标滚轮调整亮度的步进值
       # v2.0.0 已移除 hide_unsupported；不支持亮度控制的设备如需隐藏，可以用 chezmoi 条件决定是否加入 center widgets。
@@ -516,10 +566,10 @@ widgets:
         - "\udb80\udcdf" # 中高亮度图标
         - "\udb80\udce0" # 高亮度图标
       brightness_menu:
-        blur: true # 亮度菜单是否启用模糊
-        round_corners: true # 亮度菜单是否启用圆角
+        blur: true # 通过 DWM 合成亮度弹窗
+        round_corners: false # 亮度菜单由 CSS 绘制圆角
         round_corners_type: "normal" # 圆角类型
-        border_color: "system" # 菜单边框颜色
+        border_color: "#45475a" # 亮度菜单边框使用主题色
         alignment: "center" # 菜单对齐方式
         direction: "down" # 菜单打开方向
         offset_top: 6 # 菜单垂直偏移
