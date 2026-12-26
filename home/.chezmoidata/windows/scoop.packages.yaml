@@ -424,6 +424,8 @@ scoopClassification:
       promptOrder: 130
       installPriority: 130
       buckets:
+        margin:
+          - AmN.yasb.Dev
         extras:
           - nilesoft-shell
           - tacky-borders

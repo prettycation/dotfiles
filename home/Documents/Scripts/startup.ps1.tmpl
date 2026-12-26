@@ -11,8 +11,8 @@
 
 # 说明：
 # - 此文件由 chezmoi 模板渲染生成；
-# - 应用是否存在由 chezmoi 的 lookPath 在 apply 阶段检测；
-# - 未检测到的应用不会生成对应的启动代码；
+# - Windhawk 和 GlazeWM 由 chezmoi 的 lookPath 在 apply 阶段检测；
+# - YASB Dev 在启动时从 Scoop 安装目录查找；
 # - 脚本本身保持非交互，不能 Read-Host / pause。
 
 $ErrorActionPreference = "Continue"
@@ -75,6 +75,27 @@ Start-StartupApp `
     -ProcessName "windhawk" `
     -DelaySeconds 1
 {{ end }}
+
+# --- 启动状态栏 ---
+$scoopRoot = $env:SCOOP
+if (-not $scoopRoot) {
+    $scoopRoot = Join-Path $env:USERPROFILE 'scoop'
+}
+$scoopGlobalRoot = $env:SCOOP_GLOBAL
+if (-not $scoopGlobalRoot) {
+    $scoopGlobalRoot = Join-Path $env:ProgramData 'scoop'
+}
+$yasbDevPath = @($scoopRoot, $scoopGlobalRoot) | ForEach-Object {
+    Join-Path $_ 'apps\AmN.yasb.Dev\current\app\yasb.exe'
+} | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+
+if ($yasbDevPath) {
+    Start-StartupApp `
+        -Name "YASB Dev" `
+        -FilePath $yasbDevPath `
+        -ProcessName "yasb" `
+        -DelaySeconds 1
+}
 
 {{ if $glazewm }}
 # --- 启动窗口管理器 ---
