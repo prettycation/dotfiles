@@ -424,14 +424,12 @@ scoopClassification:
       promptOrder: 130
       installPriority: 130
       buckets:
-        abyss:
-          - AmN.yasb
+        margin:
+          - AmN.yasb.Dev
         extras:
           - nilesoft-shell
           - tacky-borders
           - windhawk
-        lemon:
-          - cava
 
     launcher-clipboard-gui:
       title: 启动器与剪贴板
@@ -878,8 +876,6 @@ scoopClassification:
       latexsnipper:
         selection: optional
         installMode: manual
-      cava:
-        notes: yasb widget 依赖
       lada:
         selection: optional
 

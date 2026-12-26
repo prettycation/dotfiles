@@ -155,6 +155,34 @@ for item in value:
 PY
 }
 
+manifest_arch_bootstrap_packages() {
+  python3 - "$1" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as manifest:
+    groups = json.load(manifest).get("paruGroups")
+
+if not isinstance(groups, dict):
+    raise SystemExit("An Arch paru manifest must contain a paruGroups object.")
+
+packages = {}
+for group in groups.values():
+    if group.get("selection") != "required":
+        continue
+    for repository in ("core", "extra"):
+        bucket = group.get("buckets", {}).get(repository, [])
+        options = group.get("packageOptions", {}).get(repository, {})
+        for package in bucket:
+            settings = options.get(package, {})
+            if settings.get("selection") != "optional" and settings.get("installMode") not in ("manual", "skip"):
+                packages[package] = None
+
+for package in packages:
+    print(package)
+PY
+}
+
 manifest_release_archives() {
   python3 - "$1" "$2" <<'PY'
 import json
@@ -489,6 +517,9 @@ system_packages="$(manifest_get_list "$MANIFEST_PATH" "systemPackages")"
 if [[ -z "$system_packages" ]]; then
   system_packages="$(manifest_get_list "$MANIFEST_PATH" "packages")"
 fi
+if [[ "$PACKAGE_MANAGER" == paru && -z "$system_packages" && "$SKIP_PACKAGES" -eq 0 ]]; then
+  system_packages="$(manifest_arch_bootstrap_packages "$MANIFEST_PATH")"
+fi
 
 mise_runtimes="$(manifest_get_list "$MANIFEST_PATH" "miseRuntimes")"
 docker_packages="$(manifest_get_list "$MANIFEST_PATH" "dockerPackages")"
@@ -529,7 +560,7 @@ if [[ "$SKIP_PACKAGES" -eq 0 ]]; then
         fi
       fi
       ;;
-    pacman)
+    pacman|paru)
       install_with_pacman "${SYSTEM_PACKAGES[@]}"
       ;;
     *)

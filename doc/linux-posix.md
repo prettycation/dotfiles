@@ -112,6 +112,8 @@ manifests/linux.ubuntu.packages.json
 
 The Linux manifests are intentionally minimal compared with the Windows package
 manifest. Review the script and manifests before running them on a real machine.
+On Arch, bootstrap installs the required CLI packages from the `core` and `extra`
+buckets in the `paruGroups` manifest using pacman.
 
 For inspection only:
 

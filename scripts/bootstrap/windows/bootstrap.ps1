@@ -88,7 +88,8 @@ $steps = @(
   "steps\05-xdg-env.ps1",
   "steps\10-scoop-core.ps1",
   "steps\15-bootstrap-required.ps1",
-  "steps\20-scoop-groups.ps1"
+  "steps\20-scoop-groups.ps1",
+  "steps\25-glazelia.ps1"
 )
 
 if (-not $SkipMise)
