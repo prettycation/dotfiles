@@ -1,3 +1,4 @@
+{{- $hasemmylua_ls := lookPath "emmylua_ls" -}}
 -- Options are automatically loaded before lazy.nvim startup
 -- Default options that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/options.lua
 -- Add any additional options here
@@ -7,6 +8,12 @@ vim.opt.breakindent = true -- 换行后保持缩进
 
 -- OpenCode / external agent edits can update files on disk.
 vim.opt.autoread = true
+
+{{- if $hasemmylua_ls }}
+
+-- 系统里已有 EmmyLua 时交给 LazyVim 选择，其他环境沿用默认的 LuaLS。
+vim.g.lazyvim_lua_lsp = "emmylua_ls"
+{{- end }}
 
 -- Python LSP 使用 pyright 还是 basedpyright，
 vim.g.lazyvim_python_lsp = "basedpyright"
