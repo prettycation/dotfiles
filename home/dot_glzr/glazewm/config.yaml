@@ -39,8 +39,7 @@ gaps:
 
   # 窗口与屏幕边缘的间隙
   outer_gap:
-    # 35px 以避让 Yasb 状态栏
-    top: "35px"
+    top: "15px"
     right: "15px"
     bottom: "15px"
     left: "15px"

@@ -102,7 +102,6 @@ Most application configuration lives under `home/dot_config/`, which maps to
 | `home/dot_config/tacky-borders/` | tacky-borders configuration. |
 | `home/dot_config/television/` | television configuration. |
 | `home/dot_config/xremap/` | xremap key remapping configuration. |
-| `home/dot_config/yasb/` | YASB Windows status bar configuration. |
 | `home/dot_config/yazi/` | Yazi terminal file manager configuration. |
 | `home/dot_config/starship.toml.tmpl` | Starship prompt template. |
 

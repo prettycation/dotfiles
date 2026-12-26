@@ -1,5 +1,4 @@
 {{- $windhawk := lookPath "windhawk.exe" -}}
-{{- $yasb := lookPath "yasb.exe" -}}
 {{- $glazewm := lookPath "glazewm.exe" -}}
 
 {{- if eq .chezmoi.os "windows" -}}
@@ -74,15 +73,6 @@ Start-StartupApp `
     -FilePath '{{ $windhawk }}' `
     -ArgumentList @("-tray-only") `
     -ProcessName "windhawk" `
-    -DelaySeconds 1
-{{ end }}
-
-{{ if $yasb }}
-# --- 启动状态栏 ---
-Start-StartupApp `
-    -Name "YASB" `
-    -FilePath '{{ $yasb }}' `
-    -ProcessName "yasb" `
     -DelaySeconds 1
 {{ end }}
 

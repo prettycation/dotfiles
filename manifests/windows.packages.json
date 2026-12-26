@@ -428,24 +428,11 @@
       "promptOrder": 130,
       "installPriority": 130,
       "buckets": {
-        "abyss": [
-          "AmN.yasb"
-        ],
         "extras": [
           "nilesoft-shell",
           "tacky-borders",
           "windhawk"
-        ],
-        "lemon": [
-          "cava"
         ]
-      },
-      "packageOptions": {
-        "lemon": {
-          "cava": {
-            "notes": "yasb widget 依赖"
-          }
-        }
       }
     },
     "launcher-clipboard-gui": {
