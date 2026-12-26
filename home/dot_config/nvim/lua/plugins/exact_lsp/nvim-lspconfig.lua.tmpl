@@ -12,13 +12,7 @@ return {
       opts.servers = opts.servers or {}
 
       {{ if $hasemmylua_ls }}
-      -- EmmyLua LS
-      -- 完全禁用 lua-language-server，避免 lua_ls 和 emmylua_ls 同时附着到同一个 Lua buffer。
-      opts.servers.lua_ls = {
-        enabled = false,
-        mason = false,
-      }
-
+      -- EmmyLua 由 LazyVim 选用，继续使用系统安装的可执行文件。
       local emmylua_cmd = vim.fn.exepath("emmylua_ls")
       if emmylua_cmd == "" then
         emmylua_cmd = vim.fs.joinpath(vim.uv.os_homedir(), ".cargo", "bin", "emmylua_ls")
