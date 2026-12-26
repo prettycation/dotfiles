@@ -27,6 +27,8 @@ case "$1" in
   debian)
     grep -F 'apt-get install -y build-essential' <<< "$plan"
     grep -F 'Install tree-sitter' <<< "$plan"
+    ubuntu_plan=$(bash "$bootstrap" --dry-run --manifest manifests/linux.ubuntu.packages.json)
+    grep -F 'Package manager: apt' <<< "$ubuntu_plan"
     docker_plan=$(bash "$bootstrap" --dry-run --with-docker)
     printf '%s\n' "$docker_plan"
     grep -F 'https://download.docker.com/linux/debian (trixie,' <<< "$docker_plan"

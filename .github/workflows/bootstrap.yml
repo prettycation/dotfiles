@@ -10,8 +10,28 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect bootstrap platforms
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.platforms.outputs.windows }}
+      linux: ${{ steps.platforms.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select platforms from changed paths
+        id: platforms
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash .github/tests/bootstrap-platforms.sh "$BASE_SHA" >> "$GITHUB_OUTPUT"
+
   windows:
     name: Windows bootstrap
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -24,18 +44,14 @@ jobs:
 
   linux:
     name: ${{ matrix.distro }} bootstrap
+    needs: changes
+    if: needs.changes.outputs.linux != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - distro: Arch Linux
-            image: archlinux:base
-            os: arch
-          - distro: Debian 13
-            image: debian:13-slim
-            os: debian
+        include: ${{ fromJSON(needs.changes.outputs.linux) }}
     steps:
       - uses: actions/checkout@v6
         with:
