@@ -1,0 +1,49 @@
+name: Bootstrap checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows bootstrap
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Windows bootstrap
+        shell: pwsh
+        run: ./.github/tests/windows-bootstrap.ps1
+
+  linux:
+    name: ${{ matrix.distro }} bootstrap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: Arch Linux
+            image: archlinux:base
+            os: arch
+          - distro: Debian 13
+            image: debian:13-slim
+            os: debian
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check bootstrap in distro container
+        env:
+          IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.os }}
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/workspace:ro" --workdir /workspace \
+            "$IMAGE" bash -euo pipefail .github/tests/linux-bootstrap.sh "$DISTRO"
