@@ -92,6 +92,7 @@ scripts/bootstrap/windows/
 │   ├── 10-scoop-core.ps1
 │   ├── 15-bootstrap-required.ps1
 │   ├── 20-scoop-groups.ps1
+│   ├── 25-glazelia.ps1
 │   ├── 40-mise.ps1
 │   ├── 50-cargo-packages.ps1
 │   ├── 60-pscompletions.ps1
@@ -109,6 +110,7 @@ scripts/bootstrap/windows/
 | `10-scoop-core.ps1` | Adds Scoop buckets declared in the Windows package manifest. |
 | `15-bootstrap-required.ps1` | Installs required bootstrap packages first. |
 | `20-scoop-groups.ps1` | Prompts for default and optional Scoop package groups. |
+| `25-glazelia.ps1` | Uses `yasbc addons install` to set up Glazelia when YASB Dev is installed and its configuration directory is absent or empty. |
 | `40-mise.ps1` | Optionally configures mise and installs declared runtimes. |
 | `50-cargo-packages.ps1` | Optionally installs declared Cargo packages using the Cargo package manifest. |
 | `60-pscompletions.ps1` | Optionally installs declared PowerShell completions from the Windows package manifest. |

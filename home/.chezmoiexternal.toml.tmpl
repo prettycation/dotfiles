@@ -3,15 +3,6 @@
 {{- $hasScoop := lookPath "scoop" -}}
 {{- $hasUv := lookPath "uv" -}}
 
-{{- if and $isWindows (not (glob (joinPath .chezmoi.destDir ".config/yasb/*"))) }}
-{{/* Scoop can expose .config/yasb as a junction, so extract to the cache first. */}}
-[".cache/glazelia"]
-    type = "archive"
-    url = "https://github.com/prettycation/glazelia/archive/refs/heads/main.tar.gz"
-    stripComponents = 1
-    refreshPeriod = "0s"
-{{- end }}
-
 {{- if and (not $isWindows) (or (not .ephemeral) (and .headless (lookPath "zsh"))) }}
 [".zim/zimfw.zsh"]
     type = "file"
