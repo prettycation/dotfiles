@@ -13,7 +13,7 @@ esac
 bootstrap=scripts/bootstrap/linux/bootstrap.sh
 bash -n "$bootstrap"
 sh -n install.sh
-sh -n install-vps.sh
+bash -n install-vps.sh
 
 plan=$(bash "$bootstrap" --dry-run)
 printf '%s\n' "$plan"
