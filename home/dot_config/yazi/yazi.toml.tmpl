@@ -110,6 +110,11 @@ edit_nvim = [
   { run = 'nvim %s', block = true, desc = "Edit with Neovim", for = "windows" },
   { run = 'nvim %s', block = true, desc = "Edit with Neovim", for = "unix" },
 ]
+# 先进入选中的目录，再启动 Neovim 以显示启动面板。
+open_nvim_dir = [
+  { run = 'cd /d %s1 && nvim', block = true, desc = "Open Neovim in folder", for = "windows" },
+  { run = 'cd %s1 && nvim', block = true, desc = "Open Neovim in folder", for = "unix" },
+]
 {{- if $hasSqliteBrowser }}
 # 自定义的 "sqlite_browser" 动作，用于调用 DB Browser for SQLite。
 sqlite_browser = [
@@ -154,9 +159,9 @@ prepend_rules = [
   ], desc = "Open SQLite database" },
   {{- end }}
 
-  # 文件夹：提供 'edit_nvim'(Neovim), 'edit'(VSCode), 'open'(系统默认) 和 'reveal' 选项。
+  # 文件夹：提供 'open_nvim_dir'(Neovim), 'edit'(VSCode), 'open'(系统默认) 和 'reveal' 选项。
   { url = "*/", use = [
-    "edit_nvim",
+    "open_nvim_dir",
     "edit",
     "open",
     "reveal",
