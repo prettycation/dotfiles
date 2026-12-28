@@ -5,6 +5,8 @@ include "config/rule.kdl"
 include "config/input.kdl"
 include "config/animations.kdl"
 include "config/layout.kdl"
+// Optional Glazelia wallpaper colours; absent unless explicitly enabled.
+include optional=true "glazelia-colours.kdl"
 include "config/recent-windows.kdl"
 
 screenshot-path "~/Pictures/Screenshots/Wiri-screenshots/%Y-%m-%d %H-%M-%S.png"

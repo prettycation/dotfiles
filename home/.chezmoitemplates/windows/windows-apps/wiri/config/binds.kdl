@@ -130,10 +130,10 @@ binds {
     Mod+F5 repeat=false { spawn "wiri-ctl.exe" "save-snapshot" "quick"; }
     Mod+F8 repeat=false { spawn "wiri-ctl.exe" "load-snapshot" "quick"; }
     Mod+B { spawn "helium.exe"; }
-    Mod+T { spawn "wt.exe"; }
-    Mod+Return { spawn "wt.exe" "-w" "new"; }
-    Mod+Super+O { spawn "wt.exe" "opencode.exe"; }
-    Mod+E { spawn "explorer.exe"; }
+    Mod+T { spawn "wezterm-gui.exe" "start"; }
+    Mod+Return { spawn "wezterm-gui.exe" "start" "--always-new-process"; }
+    Mod+Super+O { spawn "wezterm-gui.exe" "start" "--" "opencode.exe"; }
+    Mod+E { spawn "arke.exe"; }
     Mod+Super+L { spawn "rundll32.exe" "user32.dll,LockWorkStation"; }
     Mod+Super+V { spawn "copyq.exe" "toggle"; }
     Mod+Super+A { screenshot show-pointer=false; }
