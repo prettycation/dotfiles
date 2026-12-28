@@ -5,11 +5,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-Write-Step "Configuring Scoop Buckets"
+Write-Step "Configuring Scoop"
 
 # 说明：
-#   这一步只负责“bucket 配置”，不负责安装 Scoop 本体。
 #   当前 bootstrap 假定 Scoop 已经手动安装并可正常使用。
+#   添加 bucket 和安装应用前先应用 Scoop 偏好。
 
 # 行为：
 #   1. 读取 manifest 中声明的所有 bucket
@@ -27,6 +27,43 @@ if ($null -eq $windowsPackages)
 {
   throw "Context.WindowsPackages is null."
 }
+
+$scoopSettings = [ordered]@{
+  "aria2-enabled"                   = $false
+  "aria2-max-connection-per-server" = "4"
+  "aria2-split"                     = "4"
+  "aria2-min-split-size"            = "4M"
+  "aria2-retry-wait"                = "3"
+  "scoop_repo"                      = "https://github.com/ScoopInstaller/Scoop"
+  "scoop_branch"                    = "master"
+  "abgox-abyss-bucket-name"          = "abyss"
+  "abgox-abyss-app-shortcuts-action" = "1"
+  "abgox-abyss-app-uninstall-action" = "1"
+  "ignore_running_processes"        = $true
+  "show_manifest"                   = $true
+}
+
+foreach ($setting in $scoopSettings.GetEnumerator())
+{
+  $currentValue = scoop config $setting.Key 6>$null
+  if (-not $?)
+  {
+    throw "Failed to read Scoop setting '$($setting.Key)'."
+  }
+  if ([string]$currentValue -ceq [string]$setting.Value)
+  {
+    continue
+  }
+
+  scoop config $setting.Key ([string]$setting.Value) 6>$null | Out-Null
+  if (-not $?)
+  {
+    throw "Failed to write Scoop setting '$($setting.Key)'."
+  }
+}
+Write-OK "Scoop settings applied"
+
+Write-Step "Configuring Scoop Buckets"
 
 $buckets = @()
 if ($windowsPackages.PSObject.Properties["scoopBuckets"] -and $null -ne $windowsPackages.scoopBuckets)
@@ -89,7 +126,7 @@ function Get-CurrentScoopBucketNames
     throw "Failed to query current Scoop buckets: $_"
   }
 
-  return $names
+  return ,$names
 }
 
 $currentBucketNames = Get-CurrentScoopBucketNames

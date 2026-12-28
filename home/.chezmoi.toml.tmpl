@@ -161,6 +161,9 @@
 {{- if and $personal $github_token }}
     GITHUB_TOKEN = {{ $github_token | quote }}
 {{- end }}
+{{- if and (eq .chezmoi.os "windows") $github_token }}
+    SCOOP_GH_TOKEN = {{ $github_token | quote }}
+{{- end }}
 
 {{/* Docker/Podman 检测 */}}
 {{- if lookPath "podman" }}

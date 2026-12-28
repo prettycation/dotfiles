@@ -1,0 +1,12 @@
+{{- if and (eq .chezmoi.os "windows") (get . "github_token") (lookPath "scoop") -}}
+$ErrorActionPreference = 'Stop'
+
+$token = $env:SCOOP_GH_TOKEN
+if ([string]::IsNullOrWhiteSpace($token)) {
+    return
+}
+
+if ((scoop config gh_token 6>$null) -cne $token) {
+    scoop config gh_token $token 6>$null | Out-Null
+}
+{{- end }}

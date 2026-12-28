@@ -525,11 +525,17 @@ function Install-ScoopApp
   {
     Write-Host "  Installing $packageRef..." -ForegroundColor Gray
     scoop install $packageRef
-    Write-OK "$App installed"
-    $installedNow = $true
 
-    # 安装后重新读取一次，确保拿到安装后的最终 Suggestions / Notes
+    # Scoop 的 manifest 确认可以取消安装，读回实际状态和安装提示。
     $info = Get-ScoopPackageInfo -App $App -Bucket $Bucket
+    $installedNow = $info.Installed
+    if ($installedNow)
+    {
+      Write-OK "$App installed"
+    } else
+    {
+      Write-Warn "$App was not installed"
+    }
   } else
   {
     Write-OK "$App already installed"

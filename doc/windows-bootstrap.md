@@ -107,7 +107,7 @@ scripts/bootstrap/windows/
 | --- | --- |
 | `00-preflight.ps1` | Checks paths, loaded manifests, manifest shape, execution policy, Scoop availability, and tool status. |
 | `05-xdg-env.ps1` | Creates XDG-style user directories and user-level environment variables. |
-| `10-scoop-core.ps1` | Adds Scoop buckets declared in the Windows package manifest. |
+| `10-scoop-core.ps1` | Applies Scoop settings, then adds buckets declared in the Windows package manifest. |
 | `15-bootstrap-required.ps1` | Installs required bootstrap packages first. |
 | `20-scoop-groups.ps1` | Prompts for default and optional Scoop package groups. |
 | `25-glazelia.ps1` | Uses `yasbc addons install` to set up Glazelia when YASB Dev is installed and its configuration directory is absent or empty. |
@@ -115,6 +115,11 @@ scripts/bootstrap/windows/
 | `50-cargo-packages.ps1` | Optionally installs declared Cargo packages using the Cargo package manifest. |
 | `60-pscompletions.ps1` | Optionally installs declared PowerShell completions from the Windows package manifest. |
 | `70-vscode.ps1` | Optionally installs VS Code extensions when `code` is available. |
+
+The Scoop settings take effect before the bootstrap adds buckets or downloads
+packages. `aria2-enabled` is `false`, so the aria2 tuning applies only when aria2
+is enabled. With `show_manifest` enabled, Scoop asks for confirmation before
+installing each app.
 
 ## What the bootstrap intentionally does not do
 
