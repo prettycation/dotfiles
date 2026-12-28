@@ -1,0 +1,11 @@
+input {
+    // Preserve the modifier selected in Wiri Settings.
+    mod-key "alt"
+    keyboard {
+        numlock
+    }
+}
+
+cursor {
+    hide-after-inactive-ms 15000
+}

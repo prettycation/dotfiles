@@ -1,0 +1,22 @@
+version "1.0"
+
+include "config/binds.kdl"
+include "config/rule.kdl"
+include "config/input.kdl"
+include "config/animations.kdl"
+include "config/layout.kdl"
+include "config/recent-windows.kdl"
+
+screenshot-path "~/Pictures/Screenshots/Wiri-screenshots/%Y-%m-%d %H-%M-%S.png"
+
+environment {
+    EDITOR "nvim"
+}
+
+overview {
+    zoom 0.5
+}
+
+hotkey-overlay {
+    skip-at-startup
+}

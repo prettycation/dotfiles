@@ -1,0 +1,20 @@
+recent-windows {
+    debounce-ms 750
+    open-delay-ms 150
+    highlight {
+        active-color "#55307f"
+        urgent-color "#f38ba8"
+        padding 30
+        corner-radius 12
+    }
+    previews {
+        max-height 480
+        max-scale 0.2
+    }
+    binds {
+        Mod+Super+Tab { next-window scope="workspace"; }
+        Mod+Super+Shift+Tab { previous-window scope="workspace"; }
+        Mod+grave { next-window filter="app-id"; }
+        Mod+Shift+grave { previous-window filter="app-id"; }
+    }
+}

@@ -107,6 +107,14 @@ scoop:
       source_base: ".chezmoitemplates/windows/windows-apps/windows-terminal/settings.json"
       target_base: "settings/settings.json"
 
+    - name: "Wiri"
+      scoop_app: "jolionlands.wiri"
+      source_base: ".chezmoitemplates/windows/windows-apps/wiri"
+      target_base: "AppData/Roaming/wiri"
+      includes:
+        - "config.kdl"
+        - "config/*.kdl"
+
     - name: "windhawk" # 每次配置变更需要修改 SettingsChangeTime 的值与之前相异
       scoop_app: "windhawk"
       source_base: ".chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods"

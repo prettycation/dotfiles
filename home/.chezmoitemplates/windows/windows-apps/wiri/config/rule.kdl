@@ -1,0 +1,59 @@
+window-rule {
+    geometry-corner-radius 8
+    clip-to-geometry true
+}
+
+window-rule {
+    match title="图片查看器"
+    match title="画中画"
+    match title="图片和视频"
+    match title="视频播放器"
+    match title="群聊的聊天记录"
+    match title="聊天记录"
+    match title="日历"
+    match title="重命名"
+    match title="Steam 设置"
+    match title="另存为"
+    match title="(?i)picture.in.picture"
+    match app-id="(?i)^(MinerU|rustdesk|WindowsTerminal|wezterm-gui|clash-verge|pot|explorer|STranslate|EcoPaste|mpv|qbittorrent|arke)(\\.exe)?$"
+    open-floating true
+}
+
+window-rule {
+    match app-id="(?i)^copyq(\\.exe)?$"
+    open-floating true
+    default-column-width { fixed 600; }
+    default-window-height { fixed 600; }
+    default-floating-position x=1315 y=280 relative-to="top-left"
+}
+
+window-rule {
+    match app-id="(?i)^(Obsidian|Code|VSCodium)(\\.exe)?$"
+    open-floating false
+}
+
+window-rule {
+    match title="图片查看器"
+    match title="画中画"
+    match title="图片和视频"
+    match title="视频播放器"
+    match app-id="(?i)^mpv(\\.exe)?$"
+    opacity 1.0
+}
+
+window-rule {
+    match is-floating=true
+    min-width 100
+    min-height 100
+}
+
+window-rule {
+    match app-id="^steam(\\.exe)?$" title="^Friends List$"
+    match app-id="^steam(\\.exe)?$" title="^好友列表$"
+    default-column-width { proportion 0.20; }
+}
+
+window-rule {
+    match app-id="(?i)^wezterm-gui(\\.exe)?$"
+    default-column-width {}
+}
