@@ -107,6 +107,8 @@ window_rules:
       - window_process: { equals: "msrdc" }
       - window_process: { equals: "ToDesk" }
       - window_process: { equals: "SNIBypassGUI" }
+      - window_process: { equals: "argus" }
+      - window_process: { equals: "cs2" }
 
   # 强制浮动
   - commands: ["set-floating"]
@@ -122,6 +124,7 @@ window_rules:
       - window_process: { equals: "EcoPaste" }
       - window_process: { equals: "mpv" }
       - window_process: { equals: "qbittorrent" }
+      - window_process: { equals: "arke" }
 
   - commands:
       - "set-floating --width 600 --height 600 --shown-on-top"
