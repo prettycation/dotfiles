@@ -2,7 +2,7 @@
   "scoopBuckets": [
     {
       "name": "abyss",
-      "url": "https://github.com/abgox/abyss"
+      "url": "https://gitlab.com/abgox/abyss.git"
     },
     {
       "name": "dorado",
@@ -49,16 +49,8 @@
       "url": "https://github.com/ScoopInstaller/Versions"
     },
     {
-      "name": "YewFence_YewNursery",
-      "url": "https://github.com/YewFence/YewNursery"
-    },
-    {
       "name": "Ylemir_Scoop-Bucket",
       "url": "https://github.com/Ylemir/Scoop-Bucket"
-    },
-    {
-      "name": "zed",
-      "url": "https://github.com/sonyxu/zed-loc-bucket"
     },
     {
       "name": "ZhangTianrong_scoop-bucket",
@@ -122,6 +114,7 @@
           "jq",
           "less",
           "nircmd",
+          "trashy",
           "ripgrep",
           "unzip",
           "yazi",
@@ -138,6 +131,9 @@
           },
           "jq": {
             "notes": "yazi 依赖"
+          },
+          "trashy": {
+            "selection": "optional"
           },
           "ripgrep": {
             "notes": "yazi 依赖"
@@ -169,21 +165,12 @@
         "main": [
           "direnv",
           "scoop-search"
-        ],
-        "margin": [
-          "kd"
         ]
       },
       "packageOptions": {
         "abyss": {
           "Nushell.Nushell": {
             "selection": "optional"
-          }
-        },
-        "margin": {
-          "kd": {
-            "selection": "optional",
-            "notes": "命令行翻译工具"
           }
         }
       }
@@ -219,10 +206,12 @@
         ],
         "java": [
           "temurin17-jdk",
+          "temurin25-jdk",
           "temurin8-jdk"
         ],
         "main": [
           "cargo-binstall",
+          "bun",
           "cmake",
           "dark",
           "gcc",
@@ -237,8 +226,8 @@
           "tree-sitter"
         ],
         "margin": [
-          "uv-portable-cn",
-          "emmylua-ls"
+          "astral-sh.uv.Portable-CN",
+          "EmmyLuaLs.emmylua-ls"
         ],
         "versions": [
           "python312"
@@ -248,8 +237,21 @@
         ]
       },
       "packageOptions": {
+        "java": {
+          "temurin25-jdk": {
+            "selection": "optional"
+          }
+        },
+        "main": {
+          "bun": {
+            "selection": "optional"
+          }
+        },
         "margin": {
-          "emmylua-ls": {
+          "astral-sh.uv.Portable-CN": {
+            "selection": "optional"
+          },
+          "EmmyLuaLs.emmylua-ls": {
             "notes": "nvim 内 emmylua lsp 依赖"
           }
         }
@@ -270,8 +272,7 @@
           "poppler",
           "pandoc",
           "ffmpeg",
-          "resvg",
-          "trashy"
+          "resvg"
         ]
       },
       "packageOptions": {
@@ -291,9 +292,6 @@
           },
           "resvg": {
             "notes": "yazi 依赖"
-          },
-          "trashy": {
-            "notes": "yazi 插件依赖"
           }
         }
       }
@@ -349,8 +347,7 @@
       "installPriority": 80,
       "buckets": {
         "extras": [
-          "windows-terminal",
-          "wtq"
+          "windows-terminal"
         ],
         "versions": [
           "wezterm-nightly"
@@ -369,8 +366,7 @@
           "abgox.SpaceKey",
           "amzxyz.rime_wanxiang.model",
           "amzxyz.rime_wanxiang.moqi",
-          "suiginko.moetype.moqi",
-          "Rime.Weasel"
+          "suiginko.moetype.moqi"
         ],
         "lemon": [
           "mousemaster"
@@ -379,17 +375,18 @@
           "espanso"
         ],
         "margin": [
-          "rime-ls",
-          "librime-msvc"
+          "wlh320.rime-ls",
+          "rime.librime.MSVC",
+          "srbbj.SharpInput"
         ]
       },
       "packageOptions": {
         "margin": {
-          "rime-ls": {
+          "wlh320.rime-ls": {
             "selection": "optional",
             "notes": "nvim 内 rime lsp 依赖"
           },
-          "librime-msvc": {
+          "rime.librime.MSVC": {
             "selection": "optional",
             "installMode": "manual",
             "notes": "rime-ls 依赖, 已绑定, 无需手动安装"
@@ -428,13 +425,13 @@
       "promptOrder": 130,
       "installPriority": 130,
       "buckets": {
-        "margin": [
-          "AmN.yasb.Dev"
-        ],
         "extras": [
           "nilesoft-shell",
           "tacky-borders",
           "windhawk"
+        ],
+        "margin": [
+          "AmN.yasb.Dev"
         ]
       }
     },
@@ -446,7 +443,6 @@
       "installPriority": 140,
       "buckets": {
         "abyss": [
-          "EcoPaste.EcoPaste",
           "voidtools.Everything"
         ],
         "extras": [
@@ -455,22 +451,17 @@
           "ropy"
         ],
         "margin": [
-          "regjump"
+          "Microsoft.RegJump"
         ]
       },
       "packageOptions": {
-        "abyss": {
-          "EcoPaste.EcoPaste": {
-            "selection": "optional"
-          }
-        },
         "extras": {
           "CopyQ": {
             "selection": "optional"
           }
         },
         "margin": {
-          "regjump": {
+          "Microsoft.RegJump": {
             "selection": "optional",
             "notes": "flow-launcher 插件依赖，用于跳转到注册表项"
           }
@@ -498,18 +489,6 @@
       "buckets": {
         "abyss": [
           "Microsoft.VisualStudioCode"
-        ]
-      }
-    },
-    "editor-gui-zed": {
-      "title": "编辑器：Zed",
-      "description": "Zed GUI 路线",
-      "selection": "optional",
-      "promptOrder": 170,
-      "installPriority": 170,
-      "buckets": {
-        "zed": [
-          "zed-loc"
         ]
       }
     },
@@ -573,7 +552,7 @@
           "typstyle"
         ],
         "margin": [
-          "websocat"
+          "vi.websocat"
         ]
       },
       "packageOptions": {
@@ -590,7 +569,7 @@
           }
         },
         "margin": {
-          "websocat": {
+          "vi.websocat": {
             "selection": "optional",
             "notes": "typst preview / neovim 插件依赖，仅在启用预览链路时安装"
           }
@@ -619,6 +598,9 @@
       "promptOrder": 220,
       "installPriority": 220,
       "buckets": {
+        "<auto-generated>": [
+          "opencode"
+        ],
         "abyss": [
           "SST.opencode",
           "OpenAI.Codex"
@@ -627,12 +609,20 @@
           "rtk"
         ],
         "margin": [
-          "hfd",
-          "CLIProxyAPI"
+          "hf-mirror.hfd",
+          "trycua.cua-driver"
         ],
         "Ylemir_Scoop-Bucket": [
           "intelli-shell"
         ]
+      },
+      "packageOptions": {
+        "<auto-generated>": {
+          "opencode": {
+            "installMode": "manual",
+            "notes": "从本地 Scoop manifest 安装，与 SST.opencode 二选一"
+          }
+        }
       }
     },
     "ai-tooling-gui": {
@@ -642,17 +632,27 @@
       "promptOrder": 230,
       "installPriority": 230,
       "buckets": {
+        "extras": [
+          "magpie-ai"
+        ],
         "jam": [
           "cherry-studio"
         ],
+        "maqibg_MQBucket": [
+          "cc-sessions-viewer"
+        ],
         "margin": [
-          "Skills-Hub"
+          "qufei1993.Skills-Hub",
+          "OpenAI.ChatGPT"
+        ],
+        "sdoog": [
+          "dsh-tauri"
         ]
       }
     },
     "media-playback-gui": {
-      "title": "媒体播放 / 媒体库",
-      "description": "媒体播放、媒体库与内容消费 GUI 工具",
+      "title": "影音工具",
+      "description": "影音播放、媒体库、录制与直播工具",
       "selection": "optional",
       "promptOrder": 240,
       "installPriority": 240,
@@ -662,33 +662,53 @@
           "lyswhut.lx-music-desktop",
           "wood3n.biu"
         ],
+        "extras": [
+          "obs-studio"
+        ],
         "jam": [
           "mpv-config"
         ],
         "lemon": [
+          "faster-whisper-xxl",
           "lada"
         ],
         "margin": [
-          "mpv-handler",
-          "faster-whisper-xxl"
+          "akiirui.mpv-handler"
         ]
       },
       "packageOptions": {
         "lemon": {
+          "faster-whisper-xxl": {
+            "selection": "optional",
+            "notes": "mpv-config 插件依赖，用于音频转字幕"
+          },
           "lada": {
             "selection": "optional"
           }
         },
         "margin": {
-          "mpv-handler": {
+          "akiirui.mpv-handler": {
             "selection": "optional",
             "notes": "Seanime 依赖，用于在外部使用 mpv 播放媒体"
-          },
-          "faster-whisper-xxl": {
-            "selection": "optional",
-            "notes": "mpv-config 插件依赖，用于音频转字幕"
           }
         }
+      }
+    },
+    "game-tools": {
+      "title": "游戏工具",
+      "description": "游戏下载、启动器、模组与回放工具",
+      "selection": "optional",
+      "promptOrder": 245,
+      "installPriority": 245,
+      "buckets": {
+        "extras": [
+          "steamcmd"
+        ],
+        "margin": [
+          "higashitaniyume.AstralParty.Toys",
+          "HMCL-dev.HMCL",
+          "prettycation.hmcl-steam-bridge"
+        ]
       }
     },
     "download-transfer-cli": {
@@ -698,11 +718,11 @@
       "promptOrder": 250,
       "installPriority": 250,
       "buckets": {
+        "lemon": [
+          "baidupcs-go"
+        ],
         "main": [
           "yt-dlp"
-        ],
-        "margin": [
-          "BaiduPCS-Go"
         ]
       }
     },
@@ -828,6 +848,9 @@
       "promptOrder": 340,
       "installPriority": 340,
       "buckets": {
+        "margin": [
+          "empty-233.tencent-sandbox"
+        ],
         "nonportable": [
           "sandboxie-plus-np"
         ]
@@ -854,13 +877,15 @@
         "extras": [
           "archwsl",
           "bleachbit",
-          "fancontrol"
+          "hwinfo"
         ],
         "lemon": [
           "sc-starter"
         ],
         "margin": [
-          "logi-options-plus-mini"
+          "tjsky.logi-options-plus-mini",
+          "Koimsurai.Arke",
+          "Ray-lea.Argus"
         ],
         "nonportable": [
           "file-converter-np",
@@ -876,13 +901,10 @@
           "archwsl": {
             "selection": "optional",
             "requiresAdmin": true
-          },
-          "fancontrol": {
-            "requiresAdmin": true
           }
         },
         "margin": {
-          "logi-options-plus-mini": {
+          "tjsky.logi-options-plus-mini": {
             "requiresAdmin": true
           }
         },
@@ -906,16 +928,8 @@
         "abyss": [
           "Ch3nyang.MrRSS",
           "Foundry376.Mailspring",
-          "MilkShift.GoofCord",
-          "HuLaSpark.HuLa"
+          "MilkShift.GoofCord"
         ]
-      },
-      "packageOptions": {
-        "abyss": {
-          "HuLaSpark.HuLa": {
-            "selection": "optional"
-          }
-        }
       }
     },
     "work-time-cli/gui": {
@@ -928,8 +942,7 @@
         "abyss": [
           "1History.1History",
           "WINBIGFOX.TimeScribe",
-          "debugtheworldbot.keyStats",
-          "wm94i.Work-Review"
+          "debugtheworldbot.keyStats"
         ]
       },
       "packageOptions": {
@@ -956,12 +969,12 @@
           "syncthing"
         ],
         "margin": [
-          "uuyc"
+          "NetEase.UUYC"
         ]
       },
       "packageOptions": {
         "margin": {
-          "uuyc": {
+          "NetEase.UUYC": {
             "selection": "optional",
             "requiresAdmin": true
           }
