@@ -26,6 +26,14 @@ scoop:
       current_path: ""
       ignore_path: ".config/btop"
 
+    - name: "Codex"
+      scoop_app: "OpenAI.Codex"
+      source_base: "dot_codex"
+      target_base: ".codex"
+      ignore_path: ".codex"
+      includes:
+        - "AGENTS.md.tmpl"
+
     - name: "diny"
       scoop_app: "dinoDanic.diny"
       source_base: "dot_config/diny"

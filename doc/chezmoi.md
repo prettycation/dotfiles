@@ -92,6 +92,25 @@ profile. Many checked-in files are intentionally ignored depending on:
 The file list shown in repository documentation is therefore the source tree, not
 necessarily the exact target tree that will be applied on a given host.
 
+## Windows Scoop-managed configuration
+
+For applications installed through the abyss or margin bucket, check the
+installed link records under `scoop prefix <package>` to locate the real
+configuration directory. Codex, for example, links `~/.codex` to a shared
+Scoop persist directory.
+
+Declare the source and destination in
+[`home/.chezmoidata/windows/scoop.yaml`](../home/.chezmoidata/windows/scoop.yaml).
+Paths in `source_base` are relative to `home/`. Use `target_base` to match the
+installed link target suffix or to specify a path under the application's
+persist directory. Use `current_path` for configuration that belongs under
+the app's current installation. Set `ignore_path` for files or directories
+that would otherwise be applied directly through a Scoop-managed link.
+
+The [Windows Scoop deployment hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
+copies the mapped files. Review the scope of the apply before running it.
+A file-only apply excludes the hook and bypasses this deployment workflow.
+
 ## External resources
 
 `home/.chezmoiexternal.toml.tmpl` declares external resources that chezmoi can
