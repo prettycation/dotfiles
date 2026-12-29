@@ -448,42 +448,43 @@ ShortcutRows(hotkeys) {
     return rows
 }
 
-FilterGuide(list, rows, search, *) {
-    filter := Trim(search.Value)
-    list.Opt("-Redraw")
-    list.Delete()
-    for row in rows {
-        if !filter || InStr(row[1] " " row[2] " " row[3], filter)
-            list.Add("", row*)
+ShowShortcutGuide() {
+    static opening := false
+    if opening
+        return
+    opening := true
+    try {
+        hotkeys := ""
+        try hotkeys := LwmRequest("query_hotkeys")
+        text := "LeopardWM`t浮动 WezTerm`n"
+        if !InStr(hotkeys, '"status":"hotkey_list"')
+            text .= "提示`t无法读取原生按键，仅显示辅助脚本快捷键。`t`n"
+        for row in ShortcutRows(hotkeys)
+            text .= row[1] "`t" row[2] "`t" row[3] "`n"
+
+        pathBuffer := Buffer(520)
+        if !DllCall("GetTempFileNameW", "Str", A_Temp, "Str", "lwm", "UInt", 0, "Ptr", pathBuffer)
+            throw OSError()
+        path := StrGet(pathBuffer, "UTF-16")
+        try {
+            FileAppend(text, path, "UTF-8-RAW")
+            script := EnvGet("USERPROFILE") "\Documents\Scripts\Show-WindowShortcuts.ps1"
+            RunWait('pwsh.exe -NoProfile -WindowStyle Hidden -File "' script '" LeopardWM -Guide "' path '"', , "Hide")
+        } finally FileDelete(path)
+    } finally {
+        opening := false
     }
-    list.Opt("+Redraw")
 }
 
 ToggleShortcutGuide(*) {
-    static panel := 0
-    if panel {
-        panel.Destroy()
-        panel := 0
-        return
-    }
-    hotkeys := ""
-    try hotkeys := LwmRequest("query_hotkeys")
-    rows := ShortcutRows(hotkeys)
-    panel := Gui("+AlwaysOnTop +ToolWindow", "LeopardWM  ·  快捷键")
-    panel.SetFont("s10", "Microsoft YaHei UI")
-    panel.MarginX := 16, panel.MarginY := 12
-    panel.AddText("w800", "搜索按键或操作     ·     浮动 WezTerm 一栏留空时使用左侧操作     ·     Esc 关闭")
-    search := panel.AddEdit("w800")
-    list := panel.AddListView("w800 r16 -Multi", ["快捷键", "LeopardWM", "浮动 WezTerm"])
-    list.ModifyCol(1, 235), list.ModifyCol(2, 325), list.ModifyCol(3, 210)
-    if !InStr(hotkeys, '"status":"hotkey_list"')
-        panel.AddText("w800", "暂时无法读取窗口管理器的按键，仅显示辅助脚本的快捷键。")
-    search.OnEvent("Change", FilterGuide.Bind(list, rows))
-    panel.OnEvent("Escape", ToggleShortcutGuide)
-    panel.OnEvent("Close", ToggleShortcutGuide)
-    FilterGuide(list, rows, search)
-    panel.Show()
-    search.Focus()
+    hwnd := WinExist("CapsLayer · 快捷键 · LeopardWM ahk_class AutoHotkeyGUI")
+    if !hwnd
+        hwnd := WinExist("LeopardWM · 快捷键 ahk_exe pwsh.exe")
+    if hwnd
+        WinClose(hwnd)
+    else
+        ; Return from the hotkey so it can close the panel while RunWait is active.
+        SetTimer(ShowShortcutGuide, -1)
 }
 
 #HotIf UseManagerKeys(true)

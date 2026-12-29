@@ -81,6 +81,26 @@ chezmoi diff
 chezmoi apply
 ```
 
+### Windows shortcut guide
+
+Press `Alt+Shift+/` to search the current window manager's shortcuts. Press
+`Esc` to close the CapsLayer panel. The drop-down also lists CapsLayer's own
+layers. The panel displays bindings and never runs the actions it lists.
+
+| Manager | Source and alternate keys |
+| --- | --- |
+| GlazeWM | Deployed YAML, including the resize and pause modes. Open the guide from the default mode. |
+| Wiri | Deployed KDL, including relative includes and recent-window bindings. `Alt+F1` opens Wiri's native overlay. |
+| LeopardWM | Live daemon bindings plus the helper's shortcuts. In floating WezTerm, `Alt+Shift+/` selects a terminal background. Use `Alt+F1` for the guide. |
+
+Apply [the two guide scripts](home/Documents/Scripts) alongside the manager
+configs. The launcher uses PowerShell 7 and, for YAML and KDL, Nushell with
+`from kdl --spec 1`. It looks for
+[`CapsLayer-Panel.cmd`](https://github.com/prettycation/CapsLayer) on PATH or
+in the Scoop app directory. With an older installation it shows the same rows
+in PowerShell's searchable grid. The manager and its helper still own the
+hotkeys, so opening the guide leaves the CapsLayer tray process alone.
+
 ## Documentation
 
 - [Windows bootstrap](doc/windows-bootstrap.md)

@@ -177,6 +177,10 @@ binding_modes:
 # [ KEYBINDINGS (主修饰键: Alt) ]
 # ----------------------------------------------------------------------------------
 keybindings:
+  # 查看当前配置的快捷键，包含 resize 和 pause 模式
+  - commands: ['shell-exec pwsh.exe -NoProfile -WindowStyle Hidden -File "%USERPROFILE%\Documents\Scripts\Show-WindowShortcuts.ps1" GlazeWM']
+    bindings: ["alt+shift+oem_question"]
+
   # 1. 启动终端 (Alt+T)
   # - commands: ["shell-exec wt"]
   - commands:
