@@ -27,6 +27,12 @@ if ($verboseDeploy) {
 $scoopRoot = $env:SCOOP
 if ([string]::IsNullOrWhiteSpace($scoopRoot)) {
     $scoopRoot = [System.IO.Path]::Combine($env:USERPROFILE, "scoop")
+    # 非默认安装也可能没有设置 SCOOP。仅信任包含 Scoop 本体的 shims 上级目录。
+    $shimDir = [System.IO.FileInfo]::new('{{ lookPath "scoop" | replace "'" "''" }}').Directory
+    if ($shimDir.Name -eq 'shims' -and $shimDir.Parent -and
+        [System.IO.File]::Exists([System.IO.Path]::Combine($shimDir.Parent.FullName, 'apps', 'scoop', 'current', 'bin', 'scoop.ps1'))) {
+        $scoopRoot = $shimDir.Parent.FullName
+    }
 }
 $scoopGlobalRoot = $env:SCOOP_GLOBAL
 if ([string]::IsNullOrWhiteSpace($scoopGlobalRoot)) {
@@ -45,7 +51,11 @@ $sourceDir = "{{ .chezmoi.sourceDir }}"
 # ----------------------------
 # 3) 读取缓存 state (去除缓慢的管道)
 # ----------------------------
-$stateDir = [System.IO.Path]::Combine($env:XDG_STATE_HOME, "chezmoi")
+$stateHome = $env:XDG_STATE_HOME
+if ([string]::IsNullOrWhiteSpace($stateHome)) {
+    $stateHome = [System.IO.Path]::Combine($env:USERPROFILE, ".local", "state")
+}
+$stateDir = [System.IO.Path]::Combine($stateHome, "chezmoi")
 $statePath = [System.IO.Path]::Combine($stateDir, "scoop-deploy-state.json")
 
 if (-not ([System.IO.Directory]::Exists($stateDir))) {
