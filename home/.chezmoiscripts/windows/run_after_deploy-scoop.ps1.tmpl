@@ -248,12 +248,12 @@ foreach ($app in $apps) {
         $targetSuffix = $targetBase.Replace('/', '\').TrimStart($trimChars)
         $linkTarget = $null
         if ($targetSuffix) {
-            foreach ($recordName in @('abgox-abyss-A-New-LinkDirectory.json', 'abgox-abyss-A-New-LinkFile.json')) {
-                $recordPath = [System.IO.Path]::Combine($appBase, $recordName)
-                if (-not [System.IO.File]::Exists($recordPath)) { continue }
+            $recordPath = [System.IO.Path]::Combine($appBase, '@abgox.abyss.json')
+            if ([System.IO.File]::Exists($recordPath)) {
                 try {
                     $record = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($recordPath)) -AsHashtable
-                    foreach ($candidate in (ConvertTo-StringArray $record['LinkTargets'])) {
+                    foreach ($link in (@($record.links.directories) + @($record.links.files))) {
+                        $candidate = [string]$link.target
                         if ($candidate.TrimEnd($trimChars).EndsWith("\$targetSuffix", [System.StringComparison]::OrdinalIgnoreCase)) {
                             $linkTarget = $candidate
                             break
@@ -261,8 +261,8 @@ foreach ($app in $apps) {
                     }
                 } catch {
                     Write-Warning "[$appName] Could not read link record '$recordPath': $_"
+                    continue
                 }
-                if ($linkTarget) { break }
             }
         }
 
@@ -275,7 +275,7 @@ foreach ($app in $apps) {
                 Select-Object -First 1
             if ($manifestPath) {
                 $manifest = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -AsHashtable
-                if ($manifest['link']) {
+                if ($manifest['link'] -or $manifest.abyss.link) {
                     Write-Warning "[$appName] No matching abyss link target for '$targetBase'; skipping deployment."
                     continue
                 }
