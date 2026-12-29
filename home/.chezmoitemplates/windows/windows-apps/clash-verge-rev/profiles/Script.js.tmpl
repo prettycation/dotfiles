@@ -1,0 +1,295 @@
+/**
+ * Clash Verge Rev 全局扩展脚本 · Split-DNS
+ * 订阅扩展保留独立的空脚本。TUN、严格路由和 DNS 劫持由客户端管理。
+ * 分流参考 https://github.com/HenryChiao/MIHOMO_YAMLS
+ * 地区识别参考 https://github.com/IvanSolis1989/Smart-Config-Kit
+ * 节点 DNS 参考 https://github.com/dahaha-365/YaNet
+ */
+function main(config) {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error("分流脚本：无效的 Mihomo 配置");
+  }
+
+  // 同一表达式用于静态节点和 Mihomo 的 provider 过滤。允许 HK01，避免 AR 命中 Paris。
+  const region = (name, codes, aliases) => ({
+    name,
+    regex: new RegExp("(?:^|[^a-z])(?:" + codes + ")(?:$|[^a-z])|" + aliases.source, "i")
+  });
+
+  {{- if not (and (get . "personal") (trim (env "BW_SESSION"))) }}
+    {{- fail "Clash Verge requires a personal profile and an unlocked Bitwarden session" }}
+  {{- end }}
+
+  {{- $item := bitwarden "item" "clash-verge-private-rules" }}
+  {{- if or (ne $item.name "clash-verge-private-rules") (ne (int $item.type) 2) (get $item "organizationId") (get $item "deletedDate") }}
+    {{- fail "Invalid Clash Verge secure note" }}
+  {{- end }}
+  {{- $rules := $item.notes | mustFromJson }}
+  {{- if or (not (kindIs "map" $rules)) (ne (len $rules) 6) }}{{ fail "Expected six Clash Verge fields" }}{{ end }}
+  {{- $group := get $rules "proxyGroup" }}
+  {{- $reserved := list
+    "DIRECT" "REJECT" "REJECT-DROP" "PASS" "GLOBAL" "COMPATIBLE" "DNS" "DNS-PROXY"
+    "🔰 节点选择" "♻️ 故障转移" "🎯 全球直连" "🛑 全局拦截" "🐟 漏网之鱼"
+    "🤖 ATLASSIAN 服务" "Ⓜ️ 微软服务" "🍎 苹果服务" "💬 电报消息" "🎥 国外媒体"
+    "HK 香港" "TW 台湾" "SG 新加坡" "JP 日本" "US 美国" "KR 韩国" "MY 马来西亚"
+    "IN 印度" "UK 英国" "PH 菲律宾" "TH 泰国" "VN 越南" "TR 土耳其" "AR 阿根廷" }}
+  {{- if or (not (kindIs "string" $group)) (not $group) (ne $group (trim $group)) (has (upper $group) $reserved) (regexMatch "[,\\p{Cc}]" $group) }}
+    {{- fail "Invalid or reserved Clash Verge group" }}
+  {{- end }}
+  {{- $domain := "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$" }}
+  {{- range $key := list "blockKeywords" "excludeKeywords" "blockedDomains" "directDomains" "proxyDomains" }}
+    {{- $values := get $rules $key }}
+    {{- if or (not (kindIs "slice" $values)) (not $values) }}{{ fail "Expected a nonempty Clash Verge rule list" }}{{ end }}
+    {{- range $values }}
+      {{- if or (not (kindIs "string" .)) (not (trim .)) (regexMatch "\\p{Cc}" .) }}
+        {{- fail "Invalid Clash Verge rule" }}
+      {{- end }}
+      {{- if and (hasSuffix "Domains" $key) (or (gt (len .) 253) (not (regexMatch $domain .))) }}
+        {{- fail "Invalid Clash Verge domain suffix" }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+  const privateRules = {{ $rules | mustToJson }};
+
+  const UserConfig = {
+    customDirectIPs: [
+      "172.16.0.0/12",
+      "10.0.0.0/8",
+      "192.168.0.0/16"
+    ],
+
+    microsoftRules: [
+      "bing.com",
+      "www.bing.com",
+      "cn.bing.com",
+      "openai.com",
+      "chatgpt.com",
+      "live.com",
+      "office.com"
+    ],
+
+    atlassianRules: [
+      "statsig.com",
+      "atlassian.com",
+      "jira.com",
+      "trello.com"
+    ],
+
+    regionGroups: [
+      region("HK 香港", "HK|HKG", /香港|Hong[ _-]*Kong|🇭🇰/),
+      region("TW 台湾", "TW", /台湾|台灣|Taiwan|Taipei|🇹🇼/),
+      region("SG 新加坡", "SG|SGP", /新加坡|狮城|Singapore|🇸🇬/),
+      region("JP 日本", "JP|JPN", /日本|Japan|Tokyo|Osaka|🇯🇵/),
+      region("US 美国", "US|USA", /美国|United[ _-]*States|🇺🇸/),
+      region("KR 韩国", "KR", /韩国|Korea|Seoul|🇰🇷/),
+      region("MY 马来西亚", "MY", /马来西亚|Malaysia|Kuala|🇲🇾/),
+      region("IN 印度", "IN", /印度|India|Mumbai|Delhi|🇮🇳/),
+      // GB 也是流量单位，不能让 100GB 命中英国。
+      region("UK 英国", "UK", /英国|United[ _-]*Kingdom|Britain|London|🇬🇧|(?:^|[^a-z0-9])GB(?:$|[^a-z])/),
+      region("PH 菲律宾", "PH", /菲律宾|Philippines|Manila|🇵🇭/),
+      region("TH 泰国", "TH", /泰国|Thai|Bangkok|🇹🇭/),
+      region("VN 越南", "VN", /越南|Vietnam|Hanoi|Saigon|🇻🇳/),
+      region("TR 土耳其", "TR", /土耳其|Turkey|Türkiye|Istanbul|🇹🇷/),
+      region("AR 阿根廷", "AR", /阿根廷|Argentina|Buenos|🇦🇷/)
+    ]
+  };
+
+  const G = {
+    select: "🔰 节点选择",
+    fallback: "♻️ 故障转移",
+    direct: "🎯 全球直连",
+    reject: "🛑 全局拦截",
+    final: "🐟 漏网之鱼",
+    atlassian: "🤖 Atlassian 服务",
+    microsoft: "Ⓜ️ 微软服务",
+    apple: "🍎 苹果服务",
+    telegram: "💬 电报消息",
+    media: "🎥 国外媒体",
+    dns: "DNS-PROXY"
+  };
+
+  const proxies = Array.isArray(config.proxies) ? config.proxies : [];
+  const providers = config["proxy-providers"] || {};
+  const providerNames = Object.keys(providers).filter(name =>
+    providers[name] && typeof providers[name] === "object" && !Array.isArray(providers[name])
+  );
+  const keywordFilter = keywords => new RegExp(keywords
+    .map(keyword => keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|") || "a^", "i");
+  const blockedNames = keywordFilter(privateRules.blockKeywords);
+  const restrictedNodes = keywordFilter(privateRules.excludeKeywords);
+  const filteredProxies = proxies.filter(proxy =>
+    proxy && typeof proxy.name === "string" && proxy.name && !blockedNames.test(proxy.name)
+  );
+  const serviceTypes = new Set(["direct", "dns", "reject", "reject-drop", "pass", "compatible"]);
+  const nodeNames = [...new Set(filteredProxies
+    .filter(proxy => !serviceTypes.has(String(proxy.type).toLowerCase()))
+    .map(proxy => proxy.name))];
+  if (nodeNames.length === 0 && providerNames.length === 0) {
+    throw new Error("分流脚本：过滤后没有可用代理节点或 proxy-providers");
+  }
+
+  const withNodes = (group, names) => {
+    if (names.length > 0) group.proxies = names;
+    if (providerNames.length > 0) group.use = providerNames;
+    if (!group.proxies && !group.use) group.proxies = ["REJECT"];
+    return group;
+  };
+  const blockedFilter = "(?i)(?:" + blockedNames.source + ")";
+  const healthCheck = {
+    url: "https://www.gstatic.com/generate_204",
+    interval: 300,
+    timeout: 5000,
+    lazy: true,
+    "empty-fallback": "REJECT"
+  };
+  const select = (name, choices) => ({ name, type: "select", proxies: choices });
+  const regions = UserConfig.regionGroups.flatMap(region => {
+    const names = nodeNames.filter(name => region.regex.test(name));
+    if (names.length === 0 && providerNames.length === 0) return [];
+    return [withNodes({
+      name: region.name,
+      type: "url-test",
+      ...healthCheck,
+      filter: "(?i)" + region.regex.source,
+      "exclude-filter": blockedFilter
+    }, names)];
+  });
+  const regionNames = regions.map(region => region.name);
+  const serviceChoices = [G.select, "DIRECT", ...regionNames];
+  // 订阅可能恰好有同名节点。转发规则和代理组要使用同一个可用名称。
+  const proxyNames = new Set(filteredProxies.map(proxy => proxy.name));
+  let privateGroup = privateRules.proxyGroup;
+  for (let n = 2; proxyNames.has(privateGroup); n++) {
+    privateGroup = privateRules.proxyGroup + " (" + n + ")";
+  }
+
+  config.proxies = filteredProxies;
+  config["proxy-groups"] = [
+    withNodes({ name: G.select, type: "select", "exclude-filter": blockedFilter },
+      [G.fallback, ...regionNames, ...nodeNames, "DIRECT"]),
+    withNodes({ name: G.fallback, type: "fallback", ...healthCheck, "exclude-filter": blockedFilter }, nodeNames),
+    { ...select(G.dns, [G.fallback, ...nodeNames, ...regionNames]), "empty-fallback": "REJECT" },
+    withNodes({
+      name: privateGroup,
+      type: "url-test",
+      ...healthCheck,
+      "exclude-filter": "(?i)(?:" + restrictedNodes.source + "|" + blockedNames.source + ")"
+    }, nodeNames.filter(name => !restrictedNodes.test(name))),
+    select(G.microsoft, serviceChoices),
+    select(G.atlassian, serviceChoices),
+    select(G.apple, ["DIRECT", G.select]),
+    select(G.telegram, serviceChoices),
+    select(G.media, [G.select, ...regionNames, "DIRECT"]),
+    select(G.direct, ["DIRECT", G.select]),
+    select(G.reject, ["REJECT", "DIRECT"]),
+    select(G.final, [G.select, "DIRECT"]),
+    ...regions
+  ];
+
+  // 用 IP 型 DoH 入口，避免先用明文 DNS 查询上游服务器域名。
+  const bootstrapDNS = ["https://223.5.5.5/dns-query", "https://223.6.6.6/dns-query"];
+  const domesticDNS = bootstrapDNS.map(url => `${url}#DIRECT`);
+  const originalDNS = config.dns || {};
+  const originalNodeDNS = originalDNS["proxy-server-nameserver"];
+  const hasNodeDNS = Array.isArray(originalNodeDNS) && originalNodeDNS.length > 0;
+  const nodeDNS = hasNodeDNS
+    ? originalNodeDNS
+    : Array.isArray(originalDNS.nameserver) && originalDNS.nameserver.length > 0
+      ? originalDNS.nameserver
+      : domesticDNS;
+  // 只有借用订阅的普通 DNS 时才继承其策略。重复执行时，避免用 DNS-PROXY 解析节点自身。
+  const nodePolicy = {
+    ...(hasNodeDNS ? {} : originalDNS["nameserver-policy"]),
+    ...originalDNS["proxy-server-nameserver-policy"]
+  };
+  const foreignDNS = [
+    `https://1.1.1.1/dns-query#${G.dns}`,
+    `https://8.8.8.8/dns-query#${G.dns}`,
+    `https://9.9.9.9/dns-query#${G.dns}`
+  ];
+  const foreignDomains = [
+    ...UserConfig.atlassianRules,
+    ...privateRules.proxyDomains,
+    ...UserConfig.microsoftRules
+  ];
+  const localSuffixes = ["lan", "local", "home.arpa"];
+  const dnsPolicy = { "geosite:cn": domesticDNS };
+  for (const suffix of localSuffixes) dnsPolicy[`+.${suffix}`] = "rcode://name_error";
+  for (const domain of privateRules.directDomains) dnsPolicy[`+.${domain}`] = domesticDNS;
+  for (const domain of foreignDomains) dnsPolicy[`+.${domain}`] = foreignDNS;
+
+  // 远程节点列表可能是唯一节点来源，默认先直连下载；保留订阅指定的下载出口。
+  for (const name of providerNames) {
+    const provider = providers[name];
+    if (provider.type !== "http" || (provider.proxy && provider.proxy !== "DIRECT")) continue;
+    if (!provider.proxy) provider.proxy = "DIRECT";
+    const host = /^https?:\/\/(?:[^/?#@]*@)?([a-z0-9][a-z0-9.-]*)(?=[:/?#]|$)/i.exec(provider.url || "")?.[1];
+    if (host && !/^\d+(?:\.\d+){3}$/.test(host)) {
+      dnsPolicy[host.toLowerCase().replace(/\.$/, "")] = domesticDNS;
+    }
+  }
+
+  config.dns = {
+    enable: true,
+    listen: originalDNS.listen || "127.0.0.1:1053",
+    ipv6: originalDNS.ipv6 === true,
+    "use-system-hosts": originalDNS["use-system-hosts"] ?? true,
+    "prefer-h3": false,
+    "respect-rules": false,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-filter-mode": "rule",
+    "fake-ip-filter": [
+      ...localSuffixes.map(suffix => `DOMAIN-SUFFIX,${suffix},real-ip`),
+      "DOMAIN-SUFFIX,msftconnecttest.com,real-ip",
+      "DOMAIN-SUFFIX,msftncsi.com,real-ip",
+      "MATCH,fake-ip"
+    ],
+    "default-nameserver": bootstrapDNS,
+    "proxy-server-nameserver": nodeDNS,
+    "proxy-server-nameserver-policy": nodePolicy,
+    "nameserver-policy": dnsPolicy,
+    nameserver: foreignDNS
+  };
+  if (originalDNS["fake-ip-range6"]) config.dns["fake-ip-range6"] = originalDNS["fake-ip-range6"];
+  config.profile = { ...config.profile, "store-fake-ip": true };
+  config["geodata-mode"] = true;
+
+  const domainRules = (domains, group) => domains.map(domain => `DOMAIN-SUFFIX,${domain},${group}`);
+  // 使用 Mihomo 的 GeoSite/GeoIP 数据，减少启动时单独下载规则的依赖。
+  config.rules = [
+    ...domainRules(privateRules.blockedDomains, G.reject),
+    ...domainRules(UserConfig.atlassianRules, G.atlassian),
+    ...domainRules(privateRules.proxyDomains, privateGroup),
+    ...domainRules(UserConfig.microsoftRules, G.microsoft),
+    ...domainRules(privateRules.directDomains, G.direct),
+    ...UserConfig.customDirectIPs.map(cidr => `IP-CIDR,${cidr},DIRECT,no-resolve`),
+    "GEOSITE,private,DIRECT",
+    "GEOSITE,category-ads-all,REJECT",
+    `GEOSITE,apple,${G.apple}`,
+    `GEOSITE,google,${G.select}`,
+    `GEOSITE,telegram,${G.telegram}`,
+    `GEOIP,telegram,${G.telegram},no-resolve`,
+    `GEOSITE,microsoft,${G.microsoft}`,
+    ...["youtube", "netflix", "disney", "spotify"].map(tag => `GEOSITE,${tag},${G.media}`),
+    "GEOSITE,cn,DIRECT",
+    "GEOIP,CN,DIRECT,no-resolve",
+    `MATCH,${G.final}`
+  ];
+  // 清理不再引用的旧版规则集，保留节点 DNS 策略使用的规则集。
+  const nodePolicyRuleSets = new Set(Object.keys(nodePolicy)
+    .filter(key => key.startsWith("rule-set:"))
+    .flatMap(key => key.slice("rule-set:".length).split(",").map(name => name.trim())));
+  const ruleProviders = { ...config["rule-providers"] };
+  for (const [name, provider] of Object.entries(ruleProviders)) {
+    if (!nodePolicyRuleSets.has(name) && typeof provider?.path === "string" &&
+        provider.path.startsWith("./ruleset/loyalsoldier/")) {
+      delete ruleProviders[name];
+    }
+  }
+  if (Object.keys(ruleProviders).length > 0) config["rule-providers"] = ruleProviders;
+  else delete config["rule-providers"];
+
+  return config;
+}
