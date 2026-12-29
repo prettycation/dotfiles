@@ -312,8 +312,16 @@ LaunchWezTerm() {
         if target = -1 || (current && current != previous && current != target)
             return
         if target {
-            ; The window can close between enumeration and any Win* call.
-            try SettleWezTerm(target, previous, selector, existing)
+            ; A fast launch can beat the release of Alt+T. Watch only for a
+            ; new key down for one second, passing keys through without text capture.
+            guard := InputHook("V L0 I1 T1")
+            guard.KeyOpt("{All}", "E")
+            guard.Start()
+            try SettleWezTerm(target, previous, selector, existing, guard)
+            catch {
+                ; The window can close between enumeration and any Win* call.
+                return
+            } finally guard.Stop()
             return
         }
     }
@@ -321,7 +329,7 @@ LaunchWezTerm() {
 
 ; Only recover focus in the first second. A late DPI resize can still put
 ; the previous tile above an active terminal, so check Z order for 2.5 s.
-SettleWezTerm(target, previous, selector, existing) {
+SettleWezTerm(target, previous, selector, existing, guard) {
     pid := WinGetPID(target)
     start := A_TickCount, nextTry := 150, nextOrderCheck := 250
     refreshed := false
@@ -350,7 +358,7 @@ SettleWezTerm(target, previous, selector, existing) {
         if !current || elapsed < nextTry
             continue
         ; Don't undo a click or Alt+Tab back to the original application.
-        if A_TimeIdlePhysical < elapsed || !WinActive(previous)
+        if !guard.InProgress || A_TimeIdleMouse < elapsed || !WinActive(previous)
             return
         ; At most three attempts (150, 450 and 750 ms) within the first second.
         WinActivate(target)

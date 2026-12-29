@@ -64,10 +64,10 @@ $functions = foreach ($name in 'ColumnAction','ConsumeOrExpel','FocusedState','F
     if ($source -notmatch "(?ms)^$name\([^\r\n]*\) \{.*?^\}") { throw "Missing $name" }
     $body = $matches[0]
     foreach ($call in 'WinExist','WinActive','WinActivate','WinMoveTop','WinGetList','WinGetMinMax','WinGetPID','WinGetPos','GetKeyState','Run','Sleep','DllCall','SetTimer',
-                      'ProcessExist','WinGetProcessName','WinGetClass') {
+                      'ProcessExist','WinGetProcessName','WinGetClass','InputHook') {
         $body = $body.Replace("$call(", "Mock$call(")
     }
-    $body.Replace('A_TickCount', 'nowMs').Replace('A_TimeIdlePhysical', 'idleMs')
+    $body.Replace('A_TickCount', 'nowMs').Replace('A_TimeIdlePhysical', 'idleMs').Replace('A_TimeIdleMouse', 'mouseIdleMs')
 }
 $test = @'
 #Requires AutoHotkey v2.0
@@ -402,6 +402,24 @@ for reason in ["closed", "pid", "monitor", "dpi", "work", "drag", "maximized", "
 
 ; HWND 10 is the original app, 20 an existing terminal and 30 a new terminal.
 ; Schedule changes relative to Run so the launch tests never sleep or touch Windows.
+class MockInputHook {
+    __New(options) {
+        if options != "V L0 I1 T1"
+            Fail("Pass keys through without collecting text and bound the input check")
+    }
+    KeyOpt(keys, options) {
+        if keys != "{All}" || options != "E"
+            Fail("Only new key presses should end the check")
+    }
+    Start() {
+        global guard
+        guard := this
+        this.InProgress := true
+    }
+    Stop() {
+        this.InProgress := false
+    }
+}
 MockRun(command) {
     global launched
     if command != "wezterm-gui.exe start"
@@ -431,22 +449,28 @@ MockWinMoveTop(hwnd) {
     actions := LTrim(RTrim(actions) " raise " hwnd " ")
 }
 MockSleep(ms) {
-    global foreground, windows, nowMs, idleMs, maximized, processId, order
-    nowMs += ms, idleMs += ms
+    global foreground, windows, nowMs, idleMs, mouseIdleMs, maximized, processId, order
+    nowMs += ms, idleMs += ms, mouseIdleMs += ms
     if nowMs > 12500
         Fail("Unbounded launch wait")
     while changes.Length && changes[1].at <= nowMs {
         event := changes.RemoveAt(1)
         if event.HasOwnProp("stall")
-            nowMs += event.stall, idleMs += event.stall
+            nowMs += event.stall, idleMs += event.stall, mouseIdleMs += event.stall
         if event.HasOwnProp("focus")
             foreground := event.focus
         if event.HasOwnProp("list")
             windows := event.list
         if event.HasOwnProp("order")
             order := event.order
-        if event.HasOwnProp("input")
+        if event.HasOwnProp("input") {
+            ; Physical idle time resets even on key-up. Only a key-down ends the guard.
             idleMs := 0
+            if event.input = "mouse"
+                mouseIdleMs := 0
+            if event.input = "press" && guard
+                guard.InProgress := false
+        }
         if event.HasOwnProp("pid")
             processId := event.pid
         if event.HasOwnProp("minimized")
@@ -455,11 +479,13 @@ MockSleep(ms) {
 }
 TestLaunch(title, events, expected, block := false) {
     global foreground, windows, changes, actions, launched, order, blocked
-    global nowMs, idleMs, processId, maximized
+    global nowMs, idleMs, mouseIdleMs, guard, processId, maximized
     foreground := 10, windows := [20], changes := events, actions := "", launched := false
-    nowMs := 0, idleMs := 5000, processId := 42, maximized := 0
+    nowMs := 0, idleMs := mouseIdleMs := 5000, processId := 42, maximized := 0, guard := 0
     order := [30,10,20], blocked := block
     LaunchWezTerm()
+    if guard && guard.InProgress
+        Fail(title " left an input check running")
     if !launched || actions != expected || changes.Length
         Fail(title " at " nowMs " ms expected " expected ", got " actions)
     FileAppend("PASS " title "`n", "*")
@@ -483,9 +509,12 @@ TestLaunch("Do not raise after the deadline", [front, {at:150, stall:2500, order
 TestLaunch("Do not reactivate after the first second", [front, {at:1350, focus:10, order:[10,30,20]}], "refresh 30")
 TestLaunch("Never follow a replaced HWND during a slow resize", [front, {at:1550, pid:77, order:[10,30,20]}], "refresh 30")
 TestLaunch("Allow a slow launch and late resize", [{at:9950, list:[30,20], focus:30}, {at:12250, order:[10,30,20]}], "refresh 30 raise 30 refresh 30")
-TestLaunch("Do not interrupt input before activation", [behind, {at:100, input:true}], "")
-TestLaunch("Leave a deliberate click alone", [front, {at:650, focus:10, input:true}], "")
-TestLaunch("Leave a click after activation alone", [behind, {at:650, focus:10, input:true}], "activate 30 ")
+TestLaunch("Allow T and Alt releases after a fast launch", [behind, {at:100, input:"release"}, {at:150, input:"release"}], "activate 30 refresh 30")
+TestLaunch("Recover lost focus after releasing Alt", [front, {at:300, input:"release"}, refocus], "activate 30 refresh 30")
+TestLaunch("Do not interrupt typing before activation", [behind, {at:100, input:"press"}], "")
+TestLaunch("Leave Alt+Tab alone", [front, {at:600, input:"press"}, refocus], "")
+TestLaunch("Leave a deliberate click alone", [front, {at:650, focus:10, input:"mouse"}], "")
+TestLaunch("Leave a click after activation alone", [behind, {at:650, focus:10, input:"mouse"}], "activate 30 ")
 TestLaunch("Bound repeated activation failures", [behind], "activate 30 activate 30 activate 30 ", true)
 TestLaunch("User switched before launch", [{at:50, focus:40}], "")
 TestLaunch("User switched during placement", [behind, {at:100, focus:40}], "")
