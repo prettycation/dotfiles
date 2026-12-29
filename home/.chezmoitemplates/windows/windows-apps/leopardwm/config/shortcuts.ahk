@@ -282,8 +282,19 @@ ConsumeOrExpel(direction := "") {
     }
 }
 
-; WezTerm may reuse an existing process. Only raise the window created by
-; this launch, and leave it alone if the user has switched to another app.
+; WezTerm may reuse an existing process. Never guess between two new windows.
+NewWezTermWindow(selector, existing) {
+    target := 0
+    for hwnd in WinGetList(selector) {
+        if existing.Has(hwnd)
+            continue
+        if target
+            return -1
+        target := hwnd
+    }
+    return target
+}
+
 LaunchWezTerm() {
     static selector := "ahk_class org.wezfurlong.wezterm ahk_exe wezterm-gui.exe"
     previous := WinExist("A")
@@ -294,36 +305,71 @@ LaunchWezTerm() {
     start := A_TickCount
     while A_TickCount - start < 10000 {
         Sleep(50)
-        target := 0
-        for hwnd in WinGetList(selector) {
-            if existing.Has(hwnd)
-                continue
-            if target
-                return
-            target := hwnd
+        ; Read the foreground first so a terminal appearing during enumeration
+        ; isn't mistaken for an unrelated application.
+        current := WinExist("A")
+        target := NewWezTermWindow(selector, existing)
+        if target = -1 || (current && current != previous && current != target)
+            return
+        if target {
+            ; The window can close between enumeration and any Win* call.
+            try SettleWezTerm(target, previous, selector, existing)
+            return
         }
-        if !target {
-            current := WinExist("A")
-            if current && current != previous
-                return
+    }
+}
+
+; Only recover focus in the first second. A late DPI resize can still put
+; the previous tile above an active terminal, so check Z order for 2.5 s.
+SettleWezTerm(target, previous, selector, existing) {
+    pid := WinGetPID(target)
+    start := A_TickCount, nextTry := 150, nextOrderCheck := 250
+    refreshed := false
+    while A_TickCount - start < 2500 {
+        Sleep(refreshed ? 150 : 50)
+        if NewWezTermWindow(selector, existing) != target
+            || WinGetPID(target) != pid || WinGetMinMax(target) = -1
+            return
+        current := WinExist("A")
+        elapsed := A_TickCount - start
+        if elapsed > 2500
+            return
+        if current = target {
+            if elapsed < nextOrderCheck && elapsed < 1000
+                continue
+            raised := RaiseWezTerm(target, previous)
+            nextOrderCheck := elapsed + 200
+            if elapsed >= 1000 && (!refreshed || raised) && WinActive(target) {
+                DllCall("User32\NotifyWinEvent", "UInt", 0x800B, "Ptr", target, "Int", 0, "Int", 0)
+                refreshed := true
+            }
             continue
         }
-        ; Allow initial placement and DPI changes to finish before refocusing.
-        Sleep(200)
-        if !WinExist(target) || !(WinActive(target) || WinActive(previous))
+        if elapsed >= 1000 || (current && current != previous)
             return
-        try {
-            if !WinActive(target)
-                WinActivate(target)
-            if !WinWaitActive(target, , 0.5)
-                return
-            ; Let the foreground event reach the WM before refreshing the frame.
-            Sleep(50)
-            if WinActive(target)
-                DllCall("User32\NotifyWinEvent", "UInt", 0x800B, "Ptr", target, "Int", 0, "Int", 0)
-        }
-        return
+        if !current || elapsed < nextTry
+            continue
+        ; Don't undo a click or Alt+Tab back to the original application.
+        if A_TimeIdlePhysical < elapsed || !WinActive(previous)
+            return
+        ; At most three attempts (150, 450 and 750 ms) within the first second.
+        WinActivate(target)
+        nextTry := elapsed + 300
     }
+}
+
+; WinActivate can leave an already active window below the tile in Z order.
+; Only raise it in the ordinary window band. Never pin a float.
+RaiseWezTerm(target, previous) {
+    for hwnd in WinGetList() {
+        if hwnd = target
+            break
+        if hwnd = previous && WinActive(target) {
+            WinMoveTop(target)
+            return true
+        }
+    }
+    return false
 }
 
 ; Cycle visible windows of the active application in Z order.

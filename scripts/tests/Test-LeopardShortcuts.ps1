@@ -2,8 +2,10 @@
 # Run the shortcut logic under AutoHotkey v2, with no daemon or desktop.
 $ErrorActionPreference = 'Stop'
 $config = Join-Path $PSScriptRoot '../../home/.chezmoitemplates/windows/windows-apps/leopardwm/config'
-$source = Get-Content -Raw (Join-Path $config 'shortcuts.ahk')
-$bindings = Get-Content -Raw (Join-Path $config 'config.toml')
+# Keep the guide's Chinese labels intact through Windows PowerShell 5.1 and AHK stdin.
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$source = Get-Content -Raw -Encoding UTF8 (Join-Path $config 'shortcuts.ahk')
+$bindings = Get-Content -Raw -Encoding UTF8 (Join-Path $config 'config.toml')
 
 # A second binding, either in the daemon or outside the right #HotIf block,
 # would consume the keystroke even when the guard lets it through.
@@ -56,15 +58,16 @@ if ($bindings -match '(?m)^"Alt\+V"\s*=' -or
     throw 'Alt+V must toggle once per press and leave Alt+Shift+V with LeopardWM'
 }
 
-$functions = foreach ($name in 'ColumnAction','ConsumeOrExpel','FocusedState','FloatingFrame','RestoreFloating','ToggleFloating','LaunchWezTerm',
+$functions = foreach ($name in 'ColumnAction','ConsumeOrExpel','FocusedState','FloatingFrame','RestoreFloating','ToggleFloating',
+                              'LaunchWezTerm','NewWezTermWindow','SettleWezTerm','RaiseWezTerm',
                               'IsWezTerm','UseManagerKeys','ManagerAction','ShortcutRows') {
     if ($source -notmatch "(?ms)^$name\([^\r\n]*\) \{.*?^\}") { throw "Missing $name" }
     $body = $matches[0]
-    foreach ($call in 'WinExist','WinActive','WinActivate','WinWaitActive','WinGetList','WinGetMinMax','WinGetPID','WinGetPos','GetKeyState','Run','Sleep','DllCall','SetTimer',
+    foreach ($call in 'WinExist','WinActive','WinActivate','WinMoveTop','WinGetList','WinGetMinMax','WinGetPID','WinGetPos','GetKeyState','Run','Sleep','DllCall','SetTimer',
                       'ProcessExist','WinGetProcessName','WinGetClass') {
         $body = $body.Replace("$call(", "Mock$call(")
     }
-    $body
+    $body.Replace('A_TickCount', 'nowMs').Replace('A_TimeIdlePhysical', 'idleMs')
 }
 $test = @'
 #Requires AutoHotkey v2.0
@@ -398,39 +401,106 @@ for reason in ["closed", "pid", "monitor", "dpi", "work", "drag", "maximized", "
     TestRestore("Cancel unsafe restore on change to " reason, reason)
 
 ; HWND 10 is the original app, 20 an existing terminal and 30 a new terminal.
+; Schedule changes relative to Run so the launch tests never sleep or touch Windows.
 MockRun(command) {
+    global launched
     if command != "wezterm-gui.exe start"
         Fail("Unexpected launch command")
+    launched := true
 }
-MockWinGetList(selector) => windows.RemoveAt(1)
+MockWinGetList(selector := "") {
+    if !selector
+        return order
+    if selector != "ahk_class org.wezfurlong.wezterm ahk_exe wezterm-gui.exe"
+        Fail("Unexpected terminal selector")
+    return launched ? windows : [20]
+}
 MockWinActivate(hwnd) {
     global foreground, actions
-    foreground := hwnd
+    if hwnd != 30 || foreground != 10
+        Fail("Reactivated a stale or unrelated window")
+    if !blocked
+        foreground := hwnd
     actions .= "activate " hwnd " "
 }
-MockWinWaitActive(hwnd, *) => MockWinActive(hwnd)
-MockSleep(ms) {
-    global foreground
-    foreground := focusChanges.RemoveAt(1)
+MockWinMoveTop(hwnd) {
+    global actions, order
+    if hwnd != 30 || !MockWinActive(hwnd)
+        Fail("Raised an inactive window")
+    order := [30,10,20]
+    actions := LTrim(RTrim(actions) " raise " hwnd " ")
 }
-TestLaunch(title, lists, focus, expected) {
-    global foreground, windows, focusChanges, actions
-    foreground := 10, windows := lists, focusChanges := focus, actions := ""
+MockSleep(ms) {
+    global foreground, windows, nowMs, idleMs, maximized, processId, order
+    nowMs += ms, idleMs += ms
+    if nowMs > 12500
+        Fail("Unbounded launch wait")
+    while changes.Length && changes[1].at <= nowMs {
+        event := changes.RemoveAt(1)
+        if event.HasOwnProp("stall")
+            nowMs += event.stall, idleMs += event.stall
+        if event.HasOwnProp("focus")
+            foreground := event.focus
+        if event.HasOwnProp("list")
+            windows := event.list
+        if event.HasOwnProp("order")
+            order := event.order
+        if event.HasOwnProp("input")
+            idleMs := 0
+        if event.HasOwnProp("pid")
+            processId := event.pid
+        if event.HasOwnProp("minimized")
+            maximized := -1
+    }
+}
+TestLaunch(title, events, expected, block := false) {
+    global foreground, windows, changes, actions, launched, order, blocked
+    global nowMs, idleMs, processId, maximized
+    foreground := 10, windows := [20], changes := events, actions := "", launched := false
+    nowMs := 0, idleMs := 5000, processId := 42, maximized := 0
+    order := [30,10,20], blocked := block
     LaunchWezTerm()
-    if actions != expected || windows.Length || focusChanges.Length
-        Fail(title " expected " expected ", got " actions)
+    if !launched || actions != expected || changes.Length
+        Fail(title " at " nowMs " ms expected " expected ", got " actions)
     FileAppend("PASS " title "`n", "*")
 }
-TestLaunch("Raise new terminal only", [[20],[20,30]], [10,10,30], "activate 30 refresh 30")
-TestLaunch("Already focused", [[20],[30,20]], [30,30,30], "refresh 30")
-TestLaunch("Transient empty foreground", [[20],[20],[30,20]], [0,10,10,30], "activate 30 refresh 30")
-TestLaunch("User switched before launch", [[20],[20]], [40], "")
-TestLaunch("User switched during placement", [[20],[20,30]], [30,40], "")
-TestLaunch("User switched before refresh", [[20],[20,30]], [30,30,40], "")
-TestLaunch("Two new terminals", [[20],[20,30,40]], [10], "")
+behind := {at:50, list:[20,30]}
+front := {at:50, list:[30,20], focus:30}
+refocus := {at:650, focus:10}
+TestLaunch("Raise new terminal only", [behind], "activate 30 refresh 30")
+TestLaunch("Already focused", [front], "refresh 30")
+TestLaunch("Transient empty foreground", [{at:50, focus:0}, {at:250, list:[30,20], focus:10}], "activate 30 refresh 30")
+TestLaunch("Recover late focus loss", [front, refocus], "activate 30 refresh 30")
+TestLaunch("Recover after the first activation was undone", [behind, refocus], "activate 30 activate 30 refresh 30")
+TestLaunch("Recover late loss after two early reversals", [behind, {at:250, focus:10}, refocus], "activate 30 activate 30 activate 30 refresh 30")
+TestLaunch("Repair Z order without reactivation", [front, {at:650, order:[10,30,20]}], "raise 30 refresh 30")
+TestLaunch("Repair early occlusion before the final check", [front, {at:100, order:[10,30,20]}, {at:550, focus:40}], "raise 30 ")
+TestLaunch("Repair occlusion after a DPI resize", [front, {at:100, order:[10,30,20]}, {at:600, order:[10,30,20]}, {at:950, focus:40}], "raise 30 raise 30 ")
+TestLaunch("Repair a second occlusion after a slow resize", [front, {at:350, order:[10,30,20]}, {at:1750, order:[10,30,20]}], "raise 30 refresh 30 raise 30 refresh 30")
+TestLaunch("Recover twice after a blocked resize", [front, {at:150, stall:1280, order:[10,30,20]}, {at:1500, order:[10,30,20]}], "raise 30 refresh 30 raise 30 refresh 30")
+TestLaunch("Do not recover focus after a stall", [front, {at:150, stall:1280, focus:10}], "")
+TestLaunch("Do not raise after the deadline", [front, {at:150, stall:2500, order:[10,30,20]}], "")
+TestLaunch("Do not reactivate after the first second", [front, {at:1350, focus:10, order:[10,30,20]}], "refresh 30")
+TestLaunch("Never follow a replaced HWND during a slow resize", [front, {at:1550, pid:77, order:[10,30,20]}], "refresh 30")
+TestLaunch("Allow a slow launch and late resize", [{at:9950, list:[30,20], focus:30}, {at:12250, order:[10,30,20]}], "refresh 30 raise 30 refresh 30")
+TestLaunch("Do not interrupt input before activation", [behind, {at:100, input:true}], "")
+TestLaunch("Leave a deliberate click alone", [front, {at:650, focus:10, input:true}], "")
+TestLaunch("Leave a click after activation alone", [behind, {at:650, focus:10, input:true}], "activate 30 ")
+TestLaunch("Bound repeated activation failures", [behind], "activate 30 activate 30 activate 30 ", true)
+TestLaunch("User switched before launch", [{at:50, focus:40}], "")
+TestLaunch("User switched during placement", [behind, {at:100, focus:40}], "")
+TestLaunch("User switched before refresh", [front, {at:900, focus:40}], "")
+TestLaunch("Two new terminals", [{at:50, list:[20,30,40]}], "")
+TestLaunch("Second new terminal while settling", [front, {at:400, list:[20,30,40]}], "")
+TestLaunch("New terminal closed", [front, {at:300, list:[20]}], "")
+TestLaunch("New terminal replaced", [front, {at:300, list:[20,40]}], "")
+TestLaunch("HWND reused", [front, {at:300, pid:77}], "")
+TestLaunch("Window closed during lookup", [front, {at:300, pid:0}], "")
+TestLaunch("Terminal minimized", [front, {at:300, minimized:true, focus:10}], "")
+TestLaunch("Never activate an existing terminal on timeout", [], "")
 ExitApp(0)
 '@
 
 $ahk = Join-Path $env:ProgramFiles 'AutoHotkey\v2\AutoHotkey64.exe'
-($test + "`n" + ($functions -join "`n")) | & $ahk /ErrorStdOut * | Write-Output
+($test + "`n" + ($functions -join "`n")) | & $ahk /ErrorStdOut /CP65001 * | Write-Output
 if ($LASTEXITCODE) { throw "Shortcut tests exited with $LASTEXITCODE" }
