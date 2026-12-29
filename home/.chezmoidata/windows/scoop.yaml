@@ -69,6 +69,14 @@ scoop:
       target_base: "AppData/Roaming/com.abgox/InputTip/config.ini"
       target_encoding: "utf-16-bom"
 
+    - name: "LeopardWM"
+      scoop_app: "jcardama.leopardwm"
+      source_base: ".chezmoitemplates/windows/windows-apps/leopardwm"
+      target_base: "AppData/Roaming/leopardwm"
+      includes:
+        - "config/config.toml"
+        - "config/shortcuts.ahk"
+
     - name: "mousemaster"
       scoop_app: "mousemaster"
       source_base: ".chezmoitemplates/windows/windows-apps/mousemaster/mousemaster.properties"
