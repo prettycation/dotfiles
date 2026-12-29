@@ -8,19 +8,19 @@ patch:
       - 小鹤双拼飞键
   ##########################以上格式受指令初始化控制，最好保持格式不变，如果发生变更请不要使用指令修改相关数据#####################################
 
-  # __patch:
-  #   - 并击基础
-  #
-  # "engine/processors/@before 3": chord_composer
-  #
-  # # 把并击的 algebra 规则按模块拼起来
-  # chord_composer/algebra:
-  #   __patch:
-  #     - 并击预处理
-  #     - 并击字母
-  #     - 并击大写
-  #     - 并击符号
-  #     - 并击清理
+  __patch:
+    - 并击基础
+
+  "engine/processors/@before 3": chord_composer
+
+  # 把并击的 algebra 规则按模块拼起来
+  chord_composer/algebra:
+    __patch:
+      - 并击预处理
+      - 并击字母
+      - 并击大写
+      - 并击符号
+      - 并击清理
 
   # 开关
   # reset: 默认状态。注释掉后，切换窗口时不会重置到默认状态。
@@ -273,7 +273,7 @@ patch:
     # 并击键位顺序表
     # 并击最终会按这里的顺序排序，不是按手指按下顺序
     # 后面的规则必须按这个顺序写，例如 wf 不能写成 fw
-    alphabet: qazwsxedcrfvtgbyhnujmik,ol.p;/
+    alphabet: 'qazwsxedcrfvtgbyhnujmik,ol.p;/{space}'
 
 并击预处理:
   __append:
@@ -341,9 +341,9 @@ patch:
     #
     # 上排大写：Q W E R T Y U I O P
     - xform=(<sef>|<jil>)=Q= # s+e+f 或 j+i+l -> Q
-    - xform=(<wv>|<on>|<om>)=W= # w+v 或 o+n 或 o+m -> W
+    - xform=(<wv>|<no>|<mo>)=W= # w+v 或 o+n 或 o+m -> W
     - xform=(<et>|<yi>)=R= # e+t 或 y+i -> R
-    - xform=(<ev>|<in>|<im>)=E= # e+v 或 i+n 或  i+m -> E
+    - xform=(<ev>|<ni>|<mi>)=E= # e+v 或 i+n 或  i+m -> E
     - xform=(<qt>|<yp>)=T= # q+t 或 y+p -> T
     - xform=(<wt>|<yo>)=Y= # w+t 或 y+o -> Y
     - xform=(<ser>|<uil>)=U= # s+e+r 或 u+i+l -> U
@@ -352,11 +352,11 @@ patch:
     - xform=(<qf>|<jp>)=P= # q+f 或 j+p -> P
 
     # 中排大写：A S D F G H J K L
-    - xform=(<av>|<Am>)=H= # a+v 或 ;+m -> A
-    - xform=(<sv>|<ln>)=S= # s+v 或 l+n -> S
-    - xform=(<dv>|<km>)=D= # d+v 或 k+m -> D
-    - xform=(<sg>|<lh>)=F= # s+g 或 l+h -> F
-    - xform=(<dg>|<kh>)=G= # d+g 或 k+h -> G
+    - xform=(<av>|<mA>)=H= # a+v 或 ;+m -> A
+    - xform=(<sv>|<nl>)=S= # s+v 或 l+n -> S
+    - xform=(<dv>|<mk>)=D= # d+v 或 k+m -> D
+    - xform=(<sg>|<hl>)=F= # s+g 或 l+h -> F
+    - xform=(<dg>|<hk>)=G= # d+g 或 k+h -> G
     - xform=(<ar>|<uA>)=A= # a+r 或 u+; -> H
     - xform=(<xf>|<jX>)=J= # x+f 或 j+. -> J
     - xform=(<dr>|<uk>)=K= # d+r 或 u+k -> K
@@ -364,12 +364,12 @@ patch:
 
     # 下排及补位大写：Z X C V B N M
     - xform=(<zf>|<jZ>)=Z= # z+f 或 j+/ -> Z
-    - xform=(<dx>|<kX>)=X= # d+x 或 k+. -> X
-    - xform=(<sdv>|<klm>)=C= # s+d+v 或 k+l+m -> C
+    - xform=(<xd>|<kX>)=X= # d+x 或 k+. -> X
+    - xform=(<sdv>|<mkl>)=C= # s+d+v 或 k+l+m -> C
     - xform=(<zs>|<lZ>)=V= # z+s 或 l+/ -> V
     - xform=(<qw>|<op>)=B= # q+w 或 o+p -> B
     - xform=(<se>|<il>)=N= # s+e 或 i+l -> N
-    - xform=(<dw>|<ko>)=M= # d+w 或 k+o -> M
+    - xform=(<wd>|<ko>)=M= # d+w 或 k+o -> M
 
 # 并击符号：直接出标点或配对符号
 并击符号:
