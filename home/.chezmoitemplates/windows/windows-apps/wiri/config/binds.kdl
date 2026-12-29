@@ -1,7 +1,6 @@
 binds {
     // Because Mod is Alt on Windows, use Super as the additional modifier for Niri's Mod+Alt chords.
     Mod+O repeat=false { toggle-overview; }
-    Mod+G repeat=false { toggle-overview; }
     Mod+Q repeat=false { close-window; }
     Mod+MouseMiddle { close-window; }
     Mod+Left { focus-column-left; }
@@ -96,8 +95,6 @@ binds {
     Mod+BracketRight { consume-or-expel-window-right; }
     Mod+A { consume-or-expel-window-left; }
     Mod+D { consume-or-expel-window-right; }
-    Mod+W { focus-window-up; }
-    Mod+S { focus-window-down; }
     Mod+Shift+S { move-window-down; }
     Mod+Shift+W { move-window-up; }
     Mod+Comma { consume-window-into-column; }
@@ -129,13 +126,8 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+F5 repeat=false { spawn "wiri-ctl.exe" "save-snapshot" "quick"; }
     Mod+F8 repeat=false { spawn "wiri-ctl.exe" "load-snapshot" "quick"; }
-    Mod+B { spawn "helium.exe"; }
     Mod+T { spawn "wezterm-gui.exe" "start"; }
-    Mod+Return { spawn "wezterm-gui.exe" "start" "--always-new-process"; }
     Mod+Super+O { spawn "wezterm-gui.exe" "start" "--" "opencode.exe"; }
-    Mod+E { spawn "arke.exe"; }
-    Mod+Super+L { spawn "rundll32.exe" "user32.dll,LockWorkStation"; }
-    Mod+Super+V { spawn "copyq.exe" "toggle"; }
     Mod+Super+A { screenshot show-pointer=false; }
     Mod+Super+Shift+A { screenshot-window; }
     Mod+Super+Ctrl+Shift+A { screenshot-screen show-pointer=false; }
