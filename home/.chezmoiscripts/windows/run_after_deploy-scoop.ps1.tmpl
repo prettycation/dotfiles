@@ -238,12 +238,20 @@ foreach ($app in $apps) {
         $targetSuffix = $targetBase.Replace('/', '\').TrimStart($trimChars)
         $linkTarget = $null
         if ($targetSuffix) {
-            foreach ($recordName in @('abgox-abyss-A-New-LinkDirectory.json', 'abgox-abyss-A-New-LinkFile.json')) {
+            foreach ($recordName in @('@abgox.abyss.json', 'abgox-abyss-A-New-LinkDirectory.json', 'abgox-abyss-A-New-LinkFile.json')) {
                 $recordPath = [System.IO.Path]::Combine($appBase, $recordName)
                 if (-not [System.IO.File]::Exists($recordPath)) { continue }
                 try {
                     $record = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($recordPath)) -AsHashtable
-                    foreach ($candidate in (ConvertTo-StringArray $record['LinkTargets'])) {
+                    # abyss v2 将文件和目录的实际目标保存在同一份安装记录中。
+                    $targets = if ($recordName -eq '@abgox.abyss.json') {
+                        foreach ($link in (@($record.links.directories) + @($record.links.files))) {
+                            if ($link.target) { [string]$link.target }
+                        }
+                    } else {
+                        $record['LinkTargets']
+                    }
+                    foreach ($candidate in (ConvertTo-StringArray $targets)) {
                         if ($candidate.TrimEnd($trimChars).EndsWith("\$targetSuffix", [System.StringComparison]::OrdinalIgnoreCase)) {
                             $linkTarget = $candidate
                             break
