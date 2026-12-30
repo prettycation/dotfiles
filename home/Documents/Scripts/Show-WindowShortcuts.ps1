@@ -32,7 +32,7 @@ try {
     } else {
         $path = Join-Path $env:LOCALAPPDATA "WindowShortcuts\$Manager.tsv"
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "未找到 $Manager 快捷键表。请运行 chezmoi apply 生成快捷键表。"
+            throw "未找到 $Manager 快捷键表。`n请确认已安装 Nushell，且能运行 nu --version。`n然后运行 chezmoi apply 生成快捷键表。"
         }
     }
 
