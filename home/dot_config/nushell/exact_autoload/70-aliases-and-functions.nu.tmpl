@@ -12,11 +12,67 @@
 alias sudo = gsudo
 {{- end}}
 
-def cls [] {
+{{- if and $hasFastfetch (eq .chezmoi.os "windows") }}
+# 保留左侧 ASCII 图和 ANSI 颜色。Windows 的 ConPTY 即使禁用折行，
+# 也会用溢出的文字覆盖最后一列，所以在写到终端前按显示宽度裁剪。
+def fit-fastfetch [rows: list<string>, cols: int] {
+  # Windows 版双框最右边在第 83 列，能放下时保留原来的光标定位。
+  if $cols >= 83 { return ($rows | str join (char nl)) }
+
+  $env.config.table.padding = {left: 0, right: 0}
+  $env.config.table.trim = {methodology: 'truncating', truncating_suffix: ''}
+  # 只用 Fastfetch 自带的颜色，避免表格主题给 Logo 的空白加下划线。
+  $env.config.color_config.leading_trailing_space_bg = {}
+  $env.config.color_config.string = {}
+  $env.config.use_ansi_coloring = true
+  # 去掉越界的右边线定位。临时前缀让极窄窗口也满足 table 的最小宽度。
+  $rows
+    | str replace -ar '\x1b\[s\x1b\[\d+C│\x1b\[u' ''
+    | str replace -r '^' '    '
+    | table -t none -i false --no-headers -w ($cols + 4)
+    | lines
+    | str replace '    ' ''
+    | str replace -a '�' ''
+    | str join (char nl)
+}
+
+# 同一进程可以有多个窗口。只有已有窗口中的新标签页或分屏能跳过 DPI 调整。
+def wezterm-new-window [] {
+  if $env.WEZTERM_PANE? == '0' { return true }
+  try {
+    let id = ($env.WEZTERM_PANE | into int)
+    let panes = (^wezterm cli --no-auto-start list --format json | complete | get stdout | from json)
+    let window = ($panes | where pane_id == $id | first | get window_id)
+    not ($panes | any {|p| $p.window_id == $window and $p.pane_id < $id })
+  } catch { true }
+}
+{{- end }}
+
+def cls [{{ if and $hasFastfetch (eq .chezmoi.os "windows") }}--startup{{ end }}] {
   clear
 
   {{- if $hasFastfetch }}
   if (($env.NVIM? | default "") == "") {
+    {{- if eq .chezmoi.os "windows" }}
+    if $nu.is-interactive and (is-terminal --stdout) {
+      let initial = (term size)
+      let deadline = (date now) + 2500ms
+      let rows = (^fastfetch -c ($nu.home-dir | path join ".config" "fastfetch" "config.jsonc") --pipe false --disable-linewrap false | lines)
+      # 首次启动时 WezTerm 先按配置创建终端，再按显示器 DPI 调整列数。
+      # 在最终宽度下输出一次，避免已显示的图被终端重排。
+      if $startup and $env.TERM_PROGRAM? == 'WezTerm' and (wezterm-new-window) {
+        while (term size).columns == $initial.columns and (date now) < $deadline {
+          sleep 30ms
+        }
+      }
+      let size = (term size)
+      let visible = ($rows | first ([($size.rows - 2) 0] | math max))
+      if ($visible | is-not-empty) {
+        print (fit-fastfetch $visible $size.columns)
+      }
+      return
+    }
+    {{- end }}
     ^fastfetch -c ($nu.home-dir | path join ".config" "fastfetch" "config.jsonc")
   }
   {{- end }}

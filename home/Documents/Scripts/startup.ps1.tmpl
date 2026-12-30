@@ -1,6 +1,6 @@
 {{- $windhawk := lookPath "windhawk.exe" -}}
 {{- $yasb := lookPath "yasb.exe" -}}
-{{- $glazewm := lookPath "glazewm.exe" -}}
+{{- $manager := or (lookPath "glazewm.exe") (lookPath "wiri.exe") (lookPath "leopardwm.exe") -}}
 
 {{- if eq .chezmoi.os "windows" -}}
 # ==================================================================================
@@ -86,13 +86,9 @@ Start-StartupApp `
     -DelaySeconds 1
 {{ end }}
 
-{{ if $glazewm }}
-# --- 启动窗口管理器 ---
-Start-StartupApp `
-    -Name "GlazeWM" `
-    -FilePath '{{ $glazewm }}' `
-    -ProcessName "glazewm" `
-    -DelaySeconds 1
+{{ if $manager }}
+# 保留已运行的管理器，否则读取 Glazelia 选择。自动模式优先恢复上次成功切换的管理器。
+& (Join-Path $PSScriptRoot 'Switch-WindowManager.ps1')
 {{ end }}
 {{- end -}}
 {{/* vim: set ft=ps1.chezmoitmpl: */}}
