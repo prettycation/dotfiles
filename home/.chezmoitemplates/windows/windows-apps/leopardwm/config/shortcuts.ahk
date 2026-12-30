@@ -396,148 +396,118 @@ CycleApp(reverse) {
     }
 }
 
-; A blank last column means the binding is shared. Read native keys from
-; the running daemon, including aliases and any defaults it restored.
-ShortcutRows(hotkeys) {
-    rows := [
-        ["Alt+Shift+/", "快捷键面板", "选择终端背景"],
-        ["Alt+F1", "快捷键面板", "快捷键面板"],
-        ["Alt+V", "切换浮动与平铺", ""],
-        ["Alt+[", "移入左侧列", "上一个标签页"],
-        ["Alt+]", "移入右侧列", "下一个标签页"],
-        ["Alt+A", "平铺时向左合入或拆出", "接受建议（Nu 插入模式）"],
-        ["Alt+D", "平铺时向右合入或拆出", "向下滚动 5 行"],
-        ["Alt+T", "打开 WezTerm", "新建标签页"],
-        ["Alt+Q", "关闭窗口", "关闭当前标签页"],
-        ["Alt+N", "切换浮动与平铺焦点", "新建终端窗口"],
-        ["Alt+H", "向左聚焦", "切换到左侧窗格"],
-        ["Alt+J", "向下聚焦", "切换到下方窗格"],
-        ["Alt+K", "向上聚焦", "切换到上方窗格"],
-        ["Alt+L", "向右聚焦", "切换到右侧窗格"],
-        ["Alt+Left", "向左聚焦", "移到行首"],
-        ["Alt+Right", "向右聚焦", "移到行尾"],
-        ["Alt+F", "最大化当前列", "显示或隐藏标签栏"],
-        ["Alt+U", "下一个工作区", "向上滚动 5 行"],
-        ["Alt+Shift+U", "移到下一个工作区", "快速打开网址"],
-        ["Alt+Shift+R", "循环切换窗口高度", "调整窗格大小"],
-        ["Alt+,", "合入右侧窗口", "上一张终端背景"],
-        ["Alt+.", "向右拆出窗口", "下一张终端背景"],
-        ["Alt+B", "切换桌面壁纸（YASB）", "YASB 全局快捷键"],
-        ["Alt+Win+O", "打开 OpenCode", ""],
-        ["Alt+Shift+E", "退出窗口管理器", ""],
-        ["Alt+~ / Alt+Shift+~", "切换同一应用的窗口（反向加 Shift）", ""],
-        ["Alt+滚轮", "向左或向右聚焦", ""],
-        ["Alt+Shift+滚轮", "移动列", ""],
-        ["Ctrl+Alt+滚轮", "切换工作区", ""],
-        ["Ctrl+Alt+Shift+滚轮", "移动到相邻工作区", ""],
-        ["Alt+鼠标侧键", "向上或向下聚焦", ""],
-        ["Alt+鼠标中键", "关闭窗口", ""],
-        ["PrintScreen / Alt+Win+A", "区域截图", ""],
-        ["Ctrl+PrintScreen / Alt+Win+Shift+A", "当前窗口截图", ""],
-        ["Shift+PrintScreen / Alt+Win+Ctrl+Shift+A", "手动选择显示器截图", ""]
-    ]
-    ; IPC v4 emits compact objects. Match the quoted bindings individually
-    ; so punctuation keys (including a literal ']') cannot end the array.
-    pattern := '"label":"([^"]+)","group":"[^"]*","bindings":\[("[^"]+"(?:,"[^"]+")*)\],"enabled":true'
-    pos := 1
-    while RegExMatch(hotkeys, pattern, &item, pos) {
-        for key in StrSplit(Trim(item[2], '"'), '","')
-            rows.Push([key, item[1], ""])
-        pos := item.Pos + item.Len
+ShowShortcutGuide() {
+    static opening := false
+    if opening
+        return
+    opening := true
+    try {
+        script := EnvGet("USERPROFILE") "\Documents\Scripts\Show-WindowShortcuts.ps1"
+        RunWait('pwsh.exe -NoProfile -WindowStyle Hidden -File "' script '" LeopardWM', , "Hide")
+    } finally {
+        opening := false
     }
-    return rows
-}
-
-FilterGuide(list, rows, search, *) {
-    filter := Trim(search.Value)
-    list.Opt("-Redraw")
-    list.Delete()
-    for row in rows {
-        if !filter || InStr(row[1] " " row[2] " " row[3], filter)
-            list.Add("", row*)
-    }
-    list.Opt("+Redraw")
 }
 
 ToggleShortcutGuide(*) {
-    static panel := 0
-    if panel {
-        panel.Destroy()
-        panel := 0
-        return
-    }
-    hotkeys := ""
-    try hotkeys := LwmRequest("query_hotkeys")
-    rows := ShortcutRows(hotkeys)
-    panel := Gui("+AlwaysOnTop +ToolWindow", "LeopardWM  ·  快捷键")
-    panel.SetFont("s10", "Microsoft YaHei UI")
-    panel.MarginX := 16, panel.MarginY := 12
-    panel.AddText("w800", "搜索按键或操作     ·     浮动 WezTerm 一栏留空时使用左侧操作     ·     Esc 关闭")
-    search := panel.AddEdit("w800")
-    list := panel.AddListView("w800 r16 -Multi", ["快捷键", "LeopardWM", "浮动 WezTerm"])
-    list.ModifyCol(1, 235), list.ModifyCol(2, 325), list.ModifyCol(3, 210)
-    if !InStr(hotkeys, '"status":"hotkey_list"')
-        panel.AddText("w800", "暂时无法读取窗口管理器的按键，仅显示辅助脚本的快捷键。")
-    search.OnEvent("Change", FilterGuide.Bind(list, rows))
-    panel.OnEvent("Escape", ToggleShortcutGuide)
-    panel.OnEvent("Close", ToggleShortcutGuide)
-    FilterGuide(list, rows, search)
-    panel.Show()
-    search.Focus()
+    hwnd := WinExist("CapsLayer · 快捷键 · LeopardWM ahk_class AutoHotkeyGUI")
+    if hwnd
+        WinClose(hwnd)
+    else
+        ; Return from the hotkey so it can close the panel while RunWait is active.
+        SetTimer(ShowShortcutGuide, -1)
 }
 
+; chezmoi reads each @guide and the consecutive hotkeys below it.
+; Text after "|" describes the binding in a floating WezTerm window.
+; @external Alt+B | 切换桌面壁纸（YASB） | YASB 全局快捷键
+
 #HotIf UseManagerKeys(true)
+; @guide 平铺时向左合入或拆出 | 接受建议（Nu 插入模式）
 !a::ConsumeOrExpel("left")
+; @guide 平铺时向右合入或拆出 | 向下滚动 5 行
 !d::ConsumeOrExpel("right")
 
 #HotIf UseManagerKeys()
+; @guide 移入左侧列 | 上一个标签页
 ![::ManagerAction("move_window_left")
+; @guide 移入右侧列 | 下一个标签页
 !]::ManagerAction("move_window_right")
+; @guide 合入右侧窗口 | 上一张终端背景
 !,::ManagerAction("consume_from_right")
+; @guide 向右拆出窗口 | 下一张终端背景
 !.::ManagerAction("expel_to_right")
+; @guide 向左聚焦 | 移到行首
 !Left::ManagerAction("focus_left")
+; @guide 向右聚焦 | 移到行尾
 !Right::ManagerAction("focus_right")
+; @guide 向左聚焦 | 切换到左侧窗格
 !h::ManagerAction("focus_left")
+; @guide 向下聚焦 | 切换到下方窗格
 !j::ManagerAction("focus_down")
+; @guide 向上聚焦 | 切换到上方窗格
 !k::ManagerAction("focus_up")
+; @guide 向右聚焦 | 切换到右侧窗格
 !l::ManagerAction("focus_right")
+; @guide 最大化当前列 | 显示或隐藏标签栏
 !f::ManagerAction("maximize_column")
+; @guide 切换浮动与平铺焦点 | 新建终端窗口
 !n::ManagerAction("switch_focus_floating_tiling")
+; @guide 关闭窗口 | 关闭当前标签页
 !q::ManagerAction("close_window")
+; @guide 下一个工作区 | 向上滚动 5 行
 !u::ManagerAction("workspace_next")
+; @guide 移到下一个工作区 | 快速打开网址
 !+u::ManagerAction("move_to_workspace_next")
+; @guide 循环切换窗口高度 | 调整窗格大小
 !+r::ManagerAction("cycle_height")
+; @guide 打开 WezTerm | 新建标签页
 !t::LaunchWezTerm()
+; @guide 快捷键面板 | 选择终端背景
 !+SC035::ToggleShortcutGuide()
 
 #HotIf ProcessExist("leopardwm.exe")
+; @guide 快捷键面板 | 快捷键面板
 !F1::ToggleShortcutGuide()
+; @guide 切换浮动与平铺
 !v::{
     ToggleFloating()
     KeyWait("v")
 }
+; @guide 向左或向右聚焦
 !WheelUp::Lwm("focus left")
 !WheelDown::Lwm("focus right")
+; @guide 移动列
 !+WheelUp::Lwm("move left")
 !+WheelDown::Lwm("move right")
+; @guide 切换工作区
 ^!WheelUp::Lwm("workspace-prev", true)
 ^!WheelDown::Lwm("workspace-next", true)
+; @guide 移动到相邻工作区
 ^!+WheelUp::Lwm("move-to-workspace-prev", true)
 ^!+WheelDown::Lwm("move-to-workspace-next", true)
+; @guide 向上或向下聚焦
 !XButton2::Lwm("focus up")
 !XButton1::Lwm("focus down")
+; @guide 关闭窗口
 !MButton::Lwm("close-window")
+; @guide 切换同一应用的窗口（反向加 Shift）
 !SC029::CycleApp(false)
 !+SC029::CycleApp(true)
 
+; @guide 打开 OpenCode
 !#o::Run("wezterm-gui.exe start -- opencode.exe")
+; @guide 退出窗口管理器
 !+e::Lwm("stop")
 
 ; Use Windows Snipping Tool for interactive capture and the clipboard for windows.
+; @guide 区域截图
 PrintScreen::
 !#a::Run("ms-screenclip:")
+; @guide 当前窗口截图
 ^PrintScreen::
 !#+a::Send("!{PrintScreen}")
+; @guide 手动选择显示器截图
 +PrintScreen::
 !#^+a::Run("ms-screenclip:") ; Select the display area interactively.
 #HotIf

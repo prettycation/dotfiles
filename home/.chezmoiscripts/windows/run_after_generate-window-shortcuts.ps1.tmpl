@@ -1,0 +1,57 @@
+{{- if eq .chezmoi.os "windows" -}}
+# Run after deploy-scoop so the includes and hotkey helper are in place.
+$ErrorActionPreference = 'Stop'
+$generator = '{{ joinPath .chezmoi.sourceDir ".chezmoitemplates" "windows" "nushell" "Get-WindowShortcuts.nu" | replace "'" "''" }}'
+$directory = Join-Path $env:LOCALAPPDATA 'WindowShortcuts'
+$nu = Get-Command nu.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+
+function Update-ShortcutGuide([string]$Manager, [string]$Config) {
+    if (![IO.File]::Exists($Config)) { return }
+    if (!$nu) {
+        Write-Warning "Skipping $Manager shortcut generation. Install Nushell and rerun chezmoi apply to refresh it."
+        return
+    }
+
+    $target = Join-Path $directory "$Manager.tsv"
+    $temp = Join-Path $directory ([IO.Path]::GetRandomFileName())
+    $defaults = $null
+    try {
+        [void][IO.Directory]::CreateDirectory($directory)
+        $extra = @()
+        if ($Manager -eq 'LeopardWM') {
+            # Ask the installed CLI for its defaults without starting the daemon.
+            $lwm = Get-Command lwm.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (!$lwm) { throw 'Install or update LeopardWM and ensure lwm.exe is on PATH.' }
+            $defaults = "$temp.toml"
+            & $lwm.Source config init --output $defaults | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot export the default bindings with lwm.exe.' }
+            $extra = @($defaults)
+        }
+        & $nu.Source -n --no-std-lib $generator $Manager $Config $temp @extra
+        if ($LASTEXITCODE -ne 0) { throw "Cannot parse $Config" }
+
+        # Publish only a complete guide, and leave unchanged files alone.
+        if ([IO.File]::Exists($target)) {
+            if ([IO.File]::ReadAllText($target) -ceq [IO.File]::ReadAllText($temp)) { return }
+            [IO.File]::Replace($temp, $target, [NullString]::Value)
+        } else {
+            [IO.File]::Move($temp, $target)
+        }
+    } catch {
+        Write-Warning "Could not refresh $Manager shortcuts. $($_.Exception.Message)"
+    } finally {
+        if ($defaults -and [IO.File]::Exists($defaults)) { [IO.File]::Delete($defaults) }
+        if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+    }
+}
+
+$glaze = if ($env:GLAZEWM_CONFIG_PATH) { $env:GLAZEWM_CONFIG_PATH }
+    else { '{{ joinPath .chezmoi.destDir ".glzr" "glazewm" "config.yaml" | replace "'" "''" }}' }
+$wiri = if ($env:WIRI_CONFIG) { $env:WIRI_CONFIG }
+    elseif ($env:NIRI_CONFIG) { $env:NIRI_CONFIG }
+    else { "$env:APPDATA\wiri\config.kdl" }
+
+Update-ShortcutGuide GlazeWM $glaze
+Update-ShortcutGuide Wiri $wiri
+Update-ShortcutGuide LeopardWM "$env:APPDATA\leopardwm\config\config.toml"
+{{- end -}}

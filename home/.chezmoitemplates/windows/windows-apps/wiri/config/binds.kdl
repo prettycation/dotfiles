@@ -123,7 +123,8 @@ binds {
     Mod+Super+N { switch-focus-between-floating-and-tiling; }
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
-    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Shift+Slash repeat=false { spawn "pwsh.exe" "-NoProfile" "-WindowStyle" "Hidden" "-Command" "& \"$env:USERPROFILE\\Documents\\Scripts\\Show-WindowShortcuts.ps1\" Wiri"; }
+    Mod+F1 repeat=false { show-hotkey-overlay; }
     Mod+F5 repeat=false { spawn "wiri-ctl.exe" "save-snapshot" "quick"; }
     Mod+F8 repeat=false { spawn "wiri-ctl.exe" "load-snapshot" "quick"; }
     Mod+T { spawn "wezterm-gui.exe" "start"; }

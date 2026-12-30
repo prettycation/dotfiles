@@ -81,6 +81,31 @@ chezmoi diff
 chezmoi apply
 ```
 
+### Windows shortcut guide
+
+Press `Alt+Shift+/` to search the current window manager's shortcuts. Press
+`Esc` to close the CapsLayer panel. The drop-down also lists CapsLayer's own
+layers. The panel displays bindings and never runs the actions it lists.
+
+| Manager | Source and alternate keys |
+| --- | --- |
+| GlazeWM | Deployed YAML, including the resize and pause modes. Open the guide from the default mode. |
+| Wiri | Deployed KDL, including relative includes and recent-window bindings. `Alt+F1` opens Wiri's native overlay. |
+| LeopardWM | Live daemon bindings plus the helper's shortcuts. In floating WezTerm, `Alt+Shift+/` selects a terminal background. Use `Alt+F1` for the guide. |
+
+A full Windows `chezmoi apply` runs the [guide generator](home/.chezmoiscripts/windows/run_after_generate-window-shortcuts.ps1.tmpl)
+after Scoop deployment. It uses Nushell with `from kdl --spec 1` to build
+`GlazeWM.tsv` and `Wiri.tsv` under `%LOCALAPPDATA%\WindowShortcuts`.
+Run it again after changing bindings or included files. A file-only apply
+skips the generator. Missing Nushell or a parse error leaves existing tables
+intact. LeopardWM gets its bindings directly from the running daemon and helper.
+
+The [PowerShell 7 launcher](home/Documents/Scripts/Show-WindowShortcuts.ps1)
+opens a table with [CapsLayer](https://github.com/prettycation/CapsLayer).
+Use a release that includes `CapsLayer-Panel.cmd`. The launcher finds it on
+PATH or in the Scoop installation. Opening the guide requires no Nushell
+and leaves the tray process and shortcut registrations alone.
+
 ## Documentation
 
 - [Windows bootstrap](doc/windows-bootstrap.md)
