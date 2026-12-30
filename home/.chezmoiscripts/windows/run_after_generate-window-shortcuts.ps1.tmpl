@@ -1,7 +1,7 @@
 {{- if eq .chezmoi.os "windows" -}}
 # Runs after deploy-scoop so Wiri's relative includes are already in place.
 $ErrorActionPreference = 'Stop'
-$generator = '{{ joinPath .chezmoi.sourceDir ".chezmoitemplates" "windows" "Get-WindowShortcuts.nu" | replace "'" "''" }}'
+$generator = '{{ joinPath .chezmoi.sourceDir ".chezmoitemplates" "windows" "nushell" "Get-WindowShortcuts.nu" | replace "'" "''" }}'
 $directory = Join-Path $env:LOCALAPPDATA 'WindowShortcuts'
 $nu = Get-Command nu.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
