@@ -32,7 +32,14 @@ function Get-ConfigRows {
     elseif ($env:NIRI_CONFIG) { $env:NIRI_CONFIG }
     else { "$env:APPDATA\wiri\config.kdl" }
 
-    $rows = & nu.exe -n --no-std-lib "$PSScriptRoot\Get-WindowShortcuts.nu" $Manager $config
+    # Hidden pwsh may default to the system code page. Nu writes UTF-8.
+    $encoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        $rows = & nu.exe -n --no-std-lib "$PSScriptRoot\Get-WindowShortcuts.nu" $Manager $config
+    } finally {
+        [Console]::OutputEncoding = $encoding
+    }
     if ($LASTEXITCODE -ne 0 -or !$rows) { throw "Cannot read shortcuts from $config" }
     "$Manager`t模式"
     $rows
