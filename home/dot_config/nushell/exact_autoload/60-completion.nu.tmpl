@@ -55,7 +55,8 @@ def wrap-completions [items] {
 }
 
 # 调用 Carapace CLI
-let carapace_completer = {|spans|
+let carapace_completer = {|place|
+  let spans = $place.command
   if (($spans | is-empty) or (which carapace | is-empty)) {
     null
   } else {

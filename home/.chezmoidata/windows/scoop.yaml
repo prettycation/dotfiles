@@ -134,3 +134,11 @@ scoop:
     #   source_base: "dot_config/wezterm"
     #   target_base: ".config/wezterm"
     #   ignore_path: ".config/wezterm"
+
+    # 最后部署，避免保险库未解锁时中断其他应用的配置。
+    - name: "ClashVergeRev"
+      scoop_app: "ClashVergeRev.ClashVergeRev"
+      source_base: ".chezmoitemplates/windows/windows-apps/clash-verge-rev"
+      target_base: "AppData/Roaming/io.github.clash-verge-rev.clash-verge-rev"
+      includes:
+        - "profiles/Script.js.tmpl"
