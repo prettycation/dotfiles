@@ -1,3 +1,5 @@
+use ./leopardwm.nu leopard-rows
+
 # Parse the deployed configs as data. Never evaluate a command from a binding.
 def chord [keys: string, modifier: string] {
     let names = {
@@ -64,10 +66,11 @@ def wiri-rows [config: path] {
     } | flatten
 }
 
-def main [manager: string, config: path, output: path] {
+def main [manager: string, config: path, output: path, defaults?: path] {
     let rows = match $manager {
         GlazeWM => { glaze-rows $config }
         Wiri => { wiri-rows $config }
+        LeopardWM => { leopard-rows $config $defaults }
     }
     let lines = $rows | each {|row|
         let line = $row | str join (char tab)
@@ -76,7 +79,8 @@ def main [manager: string, config: path, output: path] {
         }
         $line
     }
-    let guide = [$"($manager)(char tab)模式" ...$lines] | str join (char nl)
+    let context = if $manager == 'LeopardWM' { "浮动 WezTerm" } else { "模式" }
+    let guide = [$"($manager)(char tab)($context)" ...$lines] | str join (char nl)
     if ($lines | is-empty) or ($lines | length) > 2000 or ($guide | str length --utf-8-bytes) > 262144 {
         error make {msg: "Expected 1 to 2000 shortcuts and at most 256 KiB for CapsLayer"}
     }

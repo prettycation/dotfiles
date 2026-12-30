@@ -3,8 +3,7 @@
 param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('GlazeWM', 'Wiri', 'LeopardWM')]
-    [string]$Manager,
-    [string]$Guide
+    [string]$Manager
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,14 +25,10 @@ function Find-CapsLayerPanel {
 }
 
 try {
-    if ($Manager -eq 'LeopardWM') {
-        # The helper owns this live snapshot and deletes it when we return.
-        $path = (Get-Item -LiteralPath $Guide -ErrorAction Stop).FullName
-    } else {
-        $path = Join-Path $env:LOCALAPPDATA "WindowShortcuts\$Manager.tsv"
-        if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "未找到 $Manager 快捷键表。`n请确认已安装 Nushell，且能运行 nu --version。`n然后运行 chezmoi apply 生成快捷键表。"
-        }
+    $path = Join-Path $env:LOCALAPPDATA "WindowShortcuts\$Manager.tsv"
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+        $required = if ($Manager -eq 'LeopardWM') { 'nu --version 和 lwm --version' } else { 'nu --version' }
+        throw "未找到 $Manager 快捷键表。`n请确认能运行 $required。`n然后运行 chezmoi apply 生成快捷键表。"
     }
 
     $launcher = Find-CapsLayerPanel
