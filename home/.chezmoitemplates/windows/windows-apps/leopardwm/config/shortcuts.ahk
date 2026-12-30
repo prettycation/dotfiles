@@ -478,8 +478,6 @@ ShowShortcutGuide() {
 
 ToggleShortcutGuide(*) {
     hwnd := WinExist("CapsLayer · 快捷键 · LeopardWM ahk_class AutoHotkeyGUI")
-    if !hwnd
-        hwnd := WinExist("LeopardWM · 快捷键 ahk_exe pwsh.exe")
     if hwnd
         WinClose(hwnd)
     else

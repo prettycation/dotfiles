@@ -64,10 +64,22 @@ def wiri-rows [config: path] {
     } | flatten
 }
 
-def main [manager: string, config: path] {
+def main [manager: string, config: path, output: path] {
     let rows = match $manager {
         GlazeWM => { glaze-rows $config }
         Wiri => { wiri-rows $config }
     }
-    $rows | each {|row| $row | str join (char tab) } | str join (char nl)
+    let lines = $rows | each {|row|
+        let line = $row | str join (char tab)
+        if ($row.0 | str trim | is-empty) or ($row.1 | str trim | is-empty) or $line !~ '^[^\t\r\n\x00]+\t[^\t\r\n\x00]+\t[^\t\r\n\x00]*$' {
+            error make {msg: "Invalid shortcut fields"}
+        }
+        $line
+    }
+    let guide = [$"($manager)(char tab)模式" ...$lines] | str join (char nl)
+    if ($lines | is-empty) or ($lines | length) > 2000 or ($guide | str length --utf-8-bytes) > 262144 {
+        error make {msg: "Expected 1 to 2000 shortcuts and at most 256 KiB for CapsLayer"}
+    }
+    # Save UTF-8 directly, independent of the calling console's code page.
+    $guide | save --raw $output
 }
