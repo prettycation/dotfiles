@@ -1,0 +1,14 @@
+# 停止部署配置，保留源文件和本机已有文件。移除条目即可恢复部署。
+deprecated:
+  # 填相对用户目录的目标路径，例如 [".config/yazi", ".config/starship.toml"]。
+  # Windows 下填 scoop.yaml 中的 ignore_path 也会停用对应的 Scoop 映射。
+  paths:
+    all: []
+    windows: []
+    linux: []
+    darwin: []
+
+  # Windows 专用。填 scoop.yaml 的 name 或 scoop_app，例如 SpaceKey 或 abgox.SpaceKey。
+  # 仅在 .chezmoitemplates 中有配置的应用也可在此停用。
+  scoop:
+    - SpaceKey

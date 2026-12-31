@@ -87,6 +87,7 @@ scoop:
       source_base: ".chezmoitemplates/windows/windows-apps/nilesoft-shell/imports/theme.nss"
       current_path: "imports/theme.nss"
 
+    # 暂停部署请在 ../deprecated.yaml 中填写 name 或 scoop_app，保留此处映射。
     - name: "SpaceKey"
       scoop_app: "abgox.SpaceKey"
       source_base: ".chezmoitemplates/windows/windows-apps/SpaceKey"
