@@ -9,6 +9,7 @@ Write-Host "Fast deploying configurations to Scoop persist directories..." -Fore
 # ----------------------------
 # 0) Force/verbose 开关
 # ----------------------------
+$refreshApp = ([string]$env:CHEZMOI_SCOOP_REFRESH).Trim()
 $forceRaw = [string]$env:CHEZMOI_SCOOP_FORCE
 $forceRefresh = @("1", "true", "yes", "on") -contains $forceRaw.Trim().ToLowerInvariant()
 if ($forceRefresh) {
@@ -41,13 +42,12 @@ if ([string]::IsNullOrWhiteSpace($scoopGlobalRoot)) {
 {{- range concat (.deprecated.paths.all | default (list)) (.deprecated.paths.windows | default (list)) }}
 {{-   $paths = append $paths (. | trimSuffix "/**" | trimSuffix "/") }}
 {{- end }}
-{{- $alwaysRender := get .scoop "always_render" | default (list) }}
 {{- $apps := list }}
 {{- range .scoop.apps }}
 {{-   if or (has .name $disabled) (has .scoop_app $disabled) (and (hasKey . "ignore_path") (has .ignore_path $paths)) }}
 {{-     continue }}
 {{-   end }}
-{{-   $apps = append $apps (merge (dict "always_render" (has .name $alwaysRender)) .) }}
+{{-   $apps = append $apps . }}
 {{- end }}
 $appsJson = @'
 {{ $apps | toJson }}
@@ -83,6 +83,7 @@ if (([System.IO.File]::Exists($statePath)) -and (-not $forceRefresh)) {
 }
 
 # 全局统计
+$stateDirty = $forceRefresh
 $totalScanned = 0
 $totalUpdated = 0
 $totalSkipped = 0
@@ -417,14 +418,24 @@ foreach ($app in $apps) {
         # ----------------------------------------------------
         # 签名快筛 (Fast Skip)
         # ----------------------------------------------------
+        # 外部笔记按映射名称显式刷新。只对声明依赖的模板计算源文件摘要。
+        $refreshTemplate = $isTmpl -and $appName -eq $refreshApp
+        $inputHashes = $null
+        if ($isTmpl -and $app['template_dependencies']) {
+            $inputs = @($file.FullName) + @(foreach ($dependency in $app['template_dependencies']) {
+                [System.IO.Path]::Combine($sourceDir, $dependency)
+            })
+            $inputHashes = (Get-FileHash -LiteralPath $inputs -Algorithm SHA256).Hash -join ','
+        }
+
         $fastSkip = $false
-        $alwaysRender = $isTmpl -and $app['always_render']
-        if (-not $alwaysRender -and -not $forceRefresh -and $cached -and $tgtFileInfo.Exists) {
+        if (-not $forceRefresh -and -not $refreshTemplate -and $cached -and $tgtFileInfo.Exists) {
             $expectedMode = if ($isTmpl) { "tmpl" } else { "copy" }
             if (
                 $cached['targetPath'] -eq $targetFile -and
                 $cached['mode'] -eq $expectedMode -and
                 $cached['encoding'] -eq $targetEncodingKey -and
+                $cached['inputHashes'] -eq $inputHashes -and
                 $cached['srcLen'] -eq $srcLen -and
                 $cached['srcTicks'] -eq $srcTicks -and
                 $cached['tgtLen'] -eq $tgtLen -and
@@ -519,6 +530,9 @@ foreach ($app in $apps) {
             tgtLen   = $finalTgtItem.Length
             tgtTicks = $finalTgtItem.LastWriteTimeUtc.Ticks
         }
+        if ($inputHashes) { $state['entries'][$entryKey]['inputHashes'] = $inputHashes }
+        # 渲染结果相同也要记住新的源文件和依赖，避免下次重复解锁。
+        $stateDirty = $true
     }
 
     if ($verboseDeploy) {
@@ -535,7 +549,7 @@ foreach ($app in $apps) {
 # ----------------------------
 # 5) 写回缓存 state
 # ----------------------------
-if ($totalUpdated -gt 0 -or $forceRefresh) {
+if ($stateDirty) {
     $stateJson = ConvertTo-Json -InputObject $state -Depth 8
     [System.IO.File]::WriteAllText($statePath, $stateJson, $utf8NoBomEncoding)
 }
