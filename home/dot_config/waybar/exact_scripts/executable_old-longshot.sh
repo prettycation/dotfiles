@@ -107,7 +107,7 @@ if [[ "$SELECTION" != "$STR_START" ]]; then exit 0; fi
 
 sleep 0.2
 GEO_1=$(slurp)
-# 如果第一步被 Super+Q 杀掉 slurp，GEO_1 为空，脚本会在此退出并触发 cleanup
+# 取消首次选区时退出并清理临时目录
 if [ -z "$GEO_1" ]; then exit 0; fi
 
 IFS=', x' read -r FIX_X FIX_Y FIX_W FIX_H <<<"$GEO_1"
@@ -124,7 +124,7 @@ while true; do
   if [[ -n "$EDITOR_CMD" ]]; then MENU_OPTIONS="$MENU_OPTIONS\n$STR_EDIT"; fi
   MENU_OPTIONS="$MENU_OPTIONS\n$STR_ABORT"
 
-  # 如果此时 Super+Q 杀掉了 Fuzzel，ACTION 为空
+  # 关闭菜单时 ACTION 为空
   ACTION=$(show_menu "$MENU_OPTIONS")
 
   case "$ACTION" in
@@ -132,7 +132,7 @@ while true; do
     sleep 0.2
     GEO_NEXT=$(slurp)
 
-    # 如果此时 Super+Q 杀掉 Slurp，GEO_NEXT 为空，回到菜单
+    # 取消后续选区时回到菜单
     if [ -z "$GEO_NEXT" ]; then
       continue
     fi
@@ -160,9 +160,7 @@ while true; do
     ;;
 
   *)
-    # Fuzzel 被 Super+Q 关闭，ACTION 为空，进入这里
-    # 直接 Break 跳出循环，进入保存/拼接流程 (防止误操作导致丢失)
-    # 或者如果你想放弃，这里改成 exit 0
+    # 关闭菜单或输入未识别的选项时仍会拼接，但 SAVE_MODE 为空，不保存结果
     break
     ;;
   esac
@@ -180,9 +178,7 @@ if [ "$COUNT" -gt 0 ]; then
     $EDITOR_CMD "$TMP_STITCHED"
   fi
 
-  # 只要有保存意向 (SAVE_MODE不为空)，或者是因为意外退出且至少有图
-  # 如果你是"意外退出菜单"，默认是不保存的 (SAVE_MODE为空)
-  # 这里我们只在显式选择保存/编辑时才保存
+  # 仅在明确选择保存或编辑时才保存拼接结果
   if [[ -n "$SAVE_MODE" ]]; then
     mv "$TMP_STITCHED" "$RESULT_PATH"
 

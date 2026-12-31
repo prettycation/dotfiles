@@ -21,7 +21,17 @@ home/.chezmoidata/windows/scoop.packages.yaml
 It contains Scoop bucket declarations, package groups, package metadata, and
 PowerShell completion specifications.
 
+The exporter omits `main` from `scoopBuckets` but keeps its packages in
+`scoopGroups`. The `bootstrap-core-cli` group includes Git and PowerShell 7.
+[Install both first](windows-bootstrap.md#prerequisites) because the bootstrap
+uses them before processing that group.
+
 ### Scoop package group selection
+
+Step 15 processes required groups. Step 20 asks which default groups to skip
+and which optional groups to add. A package marked `selection: optional` is
+only offered in step 20, so putting it in a required group leaves it out of
+both steps.
 
 | Selection | Meaning |
 | --- | --- |
@@ -30,6 +40,11 @@ PowerShell completion specifications.
 | `optional` | Not installed unless selected interactively. |
 
 ### Package install modes
+
+Set `installMode` and `requiresAdmin` in `packageOverrides` for individual
+packages. The exporter ignores these keys under `defaults`. Bootstrap assumes
+`auto` and `false` when omitted. `requiresAdmin` labels optional packages in
+the prompt. The bootstrap already runs elevated.
 
 | Mode | Meaning |
 | --- | --- |
@@ -52,8 +67,23 @@ utilities.
 | `manifests/cargo.packages.json` | Cargo package declarations consumed by the Windows bootstrap Cargo step. |
 | `manifests/windows.vscode-extensions.json` | VS Code extension recommendations installed by the VS Code task when `code` is available. |
 
-These steps can be skipped with `-SkipMise`, `-SkipCargo`,
-`-SkipPSCompletions`, and `-SkipVSCode`.
+The Windows runtime manifest is maintained by hand. Edit the `runtimes`
+array in `manifests/windows.runtimes.json`.
+Use `node@22` to select a version or `node` for `latest`. The array is empty
+by default. The Linux bootstrap reads `miseRuntimes` separately.
+
+With `mise` on `PATH`, step 40 keeps an existing `$XDG_CONFIG_HOME/mise/config.toml`
+or creates one from the declared runtimes. Without either, it skips installation.
+Otherwise, it runs `mise install` and `mise reshim`, then checks the commands
+for any declared runtimes on `PATH`.
+
+The bootstrap accepts `-SkipMise`, `-SkipCargo`, `-SkipPSCompletions` and
+`-SkipVSCode`. It still loads the runtime and Cargo manifests before these steps.
+
+Only `cargo.packages.json` and `windows.packages.json` are updated by the
+Windows hooks. After the first applicable apply, `run_onchange` compares
+the rendered script with its last run. Installing a crate or changing
+`psc list` alone does not trigger the Cargo or PowerShell completions hook.
 
 ## Generated manifest hooks
 
@@ -66,6 +96,10 @@ home/.chezmoiscripts/windows/export/
 └── run_onchange_after_convert-scoop-export.ps1.tmpl
 ```
 
-The JSON files under `manifests/` are consumed by bootstrap scripts. Do not edit
-those JSON files as the long-term source of truth unless the generation flow is
-also updated.
+On Arch, `home/.chezmoiscripts/linux/run_onchange_after_convert-paru-export.sh.tmpl`
+uses the local package inventory and `home/.chezmoidata/linux/paru.packages.yaml`
+to update `manifests/linux.arch.packages.json`. It also uses a three-day marker.
+
+Review generated diffs before committing. Keep classification changes in the
+corresponding YAML. The Debian and Ubuntu manifests, Windows runtimes and
+VS Code recommendations are separate bootstrap inputs outside these exporters.

@@ -6,13 +6,13 @@
 # 脚本功能：
 # 1. 严格模式执行，保障代码健壮性。
 # 2. 启动时检测必要的前置依赖 (kitty)，若缺失则报错。
-# 3. 动态环境与命令探测，按需生成菜单选项，不显示当前环境中不可用的功能：
+# 3. 根据当前环境生成菜单选项：
 #    - BTRFS 检测：检测环境与依赖，决定是否显示快速存读档。
-#    - 维护命令探测：检测 sysup/mirror-update/clean 等命令是否独立存在于
-#      ~/.local/bin 中，或作为 shorin 的子命令存在。仅存在时才予以显示。
+#    - 维护命令优先用 ~/.local/bin 下的可执行脚本，否则尝试 shorin。
+#      这里只检查 shorin 本身是否可用，不逐项验证子命令。
 #    - Niri 更新检测：结合目录与执行路径共同判断。
 #    - 深度清理：结合 BTRFS 条件与 clean 命令共同判断。
-#    - 网络与蓝牙工具：探测 NetworkManager 状态及可用的前端工具并显示。
+#    - 网络工具按 NetworkManager 和 iwd 状态选择，蓝牙工具按设备和命令选择。
 # ==============================================================================
 
 # 启用严格模式：
@@ -99,7 +99,7 @@ if [[ -n "$CMD_SYSUP" ]]; then
     OPTIONS_ARR+=("$OPT_SYSUP")
 fi
 
-# 探测并添加：Shorin Niri 更新 (需同时满足目录存在和命令可用)
+# Shorin Niri 更新要求安装目录存在，且能找到独立脚本或 shorin
 if [[ -d "$HOME/.local/share/shorin-niri" ]]; then
     CMD_SHORIN=$(get_exec_cmd "shorin-update")
     if [[ -n "$CMD_SHORIN" ]]; then
@@ -114,7 +114,7 @@ if [[ -n "$CMD_CLEAN" ]]; then
     OPT_CLEAN="系统清理 (clean)"
     OPTIONS_ARR+=("$OPT_CLEAN")
     
-    # 深度清理同时依赖于 BTRFS 判定条件和 clean 命令自身的存在
+    # 仅在 BTRFS 模式下提供深度清理选项
     if [[ "$BTRFS_MODE" == true ]]; then
         OPT_DEEP_CLEAN="深度系统清理 (clean all)"
         OPTIONS_ARR+=("$OPT_DEEP_CLEAN")
@@ -167,7 +167,7 @@ if [[ -z "$SELECTED" ]]; then
 fi
 
 # 根据选择执行命令
-# 所有的命令执行都使用探测所得的 CMD_ 变量，实现了真正的逻辑解耦
+# 快照直接调用 quicksave 或 quickload，其余选项使用上面选定的命令
 case "$SELECTED" in
     "$OPT_SAVE")
         quicksave &

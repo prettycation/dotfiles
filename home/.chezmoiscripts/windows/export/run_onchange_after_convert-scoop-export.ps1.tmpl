@@ -1,6 +1,6 @@
 {{ if and (eq .chezmoi.os "windows") (ne (lookPath "scoop") "") }}
 # 3-day-trigger: {{ div (now | unixEpoch | int64) 259200 }}
-{{/* 读取 scoop export 结果，结合 .chezmoidata/scoop.package.yaml，自动更新 windows.packages.json。 */}}
+{{/* 结合本机 scoop export 和 home/.chezmoidata/windows/scoop.packages.yaml 更新 manifests/windows.packages.json。 */}}
 
 param(
     [string]$TargetFile = "manifests/windows.packages.json"
@@ -151,7 +151,7 @@ foreach ($app in @($scoopData.apps)) {
 }
 
 # ----------------------------
-# 3) 导出所有 bucket（全部进入主 scoopBuckets）
+# 3) 将 main 以外的 bucket 按名称去重、排序后写入 scoopBuckets
 # ----------------------------
 $bucketByName = @{}
 foreach ($bucket in @($scoopData.buckets)) {
@@ -248,7 +248,7 @@ foreach ($groupEntry in $sortedGroupProps) {
 }
 
 # ----------------------------
-# 5) 未命中分类的已安装包进入 fallback group
+# 5) 未分组的已安装包进入 fallback group，跳过 installMode 为 skip 的包
 # ----------------------------
 $unassignedKeys = @(
     $installedPackages.Keys |

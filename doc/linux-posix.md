@@ -1,7 +1,7 @@
 # Linux and POSIX status
 
-The Debian 13 VPS path prepares Zsh, Zimfw and Starship. Other Linux and
-POSIX deployment paths are experimental.
+The Debian 13 VPS profile includes Zsh with Zimfw, Starship, Atuin, Yazi and
+Neovim. Other Linux and POSIX deployment paths are experimental.
 
 ## Debian 13 VPS
 
@@ -18,6 +18,11 @@ bootstrap=$(curl -fsSL https://raw.githubusercontent.com/prettycation/dotfiles/m
 
 If curl is missing, install it first with `apt-get install -y ca-certificates curl`
 as root after `apt-get update`.
+
+If the source directory already exists, `install-vps.sh` checks that it is the
+root of a clean Git checkout with `origin` pointing to `prettycation/dotfiles`
+on GitHub. The requested branch must already be checked out. Updates use
+`git pull --ff-only`.
 
 ### Existing checkout or manual setup
 
@@ -43,9 +48,9 @@ sh install.sh --vps
 
 The installer prepares the dependencies, initializes chezmoi in headless mode,
 and shows the diff. Review changes to `~/.config/zsh` because chezmoi manages
-the directory as an exact set. Enter `y` to apply Zsh and Starship. After
-applying, the installer offers to set Zsh as the default for future SSH
-logins, then starts a Zsh login session in the current terminal. The first
+the directory as an exact set. Enter `y` to apply the headless profile, including
+Zsh, Starship, Atuin, Yazi and Neovim. The installer then offers to set Zsh as
+the default for future SSH logins and starts a Zsh login session. The first
 interactive Zsh startup installs the Zim plugins. In a non-interactive session,
 the installer stops after the diff.
 
@@ -70,9 +75,9 @@ previously visited directories, and `zy` opens a directory selected with fzf
 in Yazi.
 
 Chezmoi applies the Atuin configuration and Catppuccin Mocha Mauve theme.
-In Zsh, Ctrl-R opens Atuin
-and the up arrow retains its normal history behavior. Atuin works with local
-history immediately. Sync requires signing in to your Atuin account.
+In Zsh, Ctrl-R opens Atuin and the up arrow retains its normal history
+behavior. Atuin works with local history immediately. Sync requires signing
+in to your Atuin account.
 
 ### Optional Docker Engine
 
@@ -122,6 +127,9 @@ bash scripts/bootstrap/linux/bootstrap.sh --dry-run
 ```
 
 ## Other POSIX helper
+
+If the helper installs chezmoi, it puts the binary in `~/.local/bin`. Include
+that directory on `PATH` before running chezmoi directly.
 
 Run `sh install.sh` from the checkout to install chezmoi if needed and initialize
 the configuration. Use `sh install.sh --apply` to initialize and apply in one

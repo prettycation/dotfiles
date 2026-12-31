@@ -80,8 +80,7 @@ foreach ($key in $xdgMap.Keys)
   }
 }
 
-# 某些后续步骤（如 mise / chezmoi / yazi 相关路径）会依赖这些变量，
-# 所以这里再统一刷新一次当前会话 PATH/环境感知。
+# Set-UserEnvironmentVariable 已同步各变量。这里只从 Machine 和 User 重新加载 PATH。
 Update-PathEnvironment
 
 Write-OK "XDG environment initialized for current user"

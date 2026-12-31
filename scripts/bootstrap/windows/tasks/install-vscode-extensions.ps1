@@ -2,9 +2,8 @@
 # Installs all VS Code extensions defined in manifests/windows.vscode-extensions.json.
 # Run manually after VS Code is installed, or called automatically by bootstrap.ps1.
 
-# Usage:
-#   .\tasks\install-vscode-extensions.ps1
-#   .\tasks\install-vscode-extensions.ps1 -Force   # reinstall even if already present
+# Run from the repository root. Use -Force to reinstall existing extensions.
+#   .\scripts\bootstrap\windows\tasks\install-vscode-extensions.ps1
 
 param(
   [switch]$Force
@@ -28,7 +27,7 @@ function Write-Warn
 if (-not (Get-Command code -ErrorAction SilentlyContinue))
 {
   Write-Warn "VS Code 'code' command not found on PATH."
-  Write-Warn "Make sure VS Code is installed (scoop install vscode) and the shell has been restarted."
+  Write-Warn "Check PATH or install VS Code from the optional editor-gui-vscode group, then restart the shell."
   exit 1
 }
 

@@ -4,12 +4,13 @@
 .
 ├── home/                         # chezmoi source root
 │   ├── .chezmoidata/             # structured data used by templates and manifest exporters
+│   ├── .chezmoiscripts/linux/    # System, desktop, Neovim, Yazi and Arch export hooks
 │   ├── .chezmoiscripts/windows/  # Windows chezmoi scripts and onchange hooks
 │   │   ├── export/               # generated manifest export hooks
 │   │   └── remove/               # Windows cleanup/remove hooks
 │   ├── .chezmoitemplates/        # shared template fragments
 │   ├── AppData/Local/Packages/   # Windows app data managed through chezmoi
-│   ├── Documents/                # user document-level configuration or shortcuts
+│   ├── Documents/                # Windows PowerShell profiles and user scripts
 │   ├── dot_cache/                # files mapped to ~/.cache
 │   ├── dot_config/               # files mapped to ~/.config
 │   ├── dot_espanso/              # espanso configuration
@@ -24,7 +25,7 @@
 │   ├── dot_gitconfig.tmpl        # Git config template
 │   ├── dot_zshenv                # zsh environment
 │   └── empty_dot_hushlogin       # suppress login message where supported
-├── manifests/                    # generated package/runtime/extension manifests
+├── manifests/                    # generated and hand-maintained bootstrap inputs
 │   ├── cargo.packages.json
 │   ├── windows.packages.json
 │   ├── windows.runtimes.json
@@ -39,6 +40,7 @@
 │   └── linux/                    # experimental Linux bootstrap flow
 ├── assets/                       # assets for managed apps/tools
 ├── examples/chezmoi/             # example chezmoi config
+├── AGENTS.md                     # repository instructions for coding agents
 ├── .chezmoiroot                  # points chezmoi at home/
 ├── .chezmoiversion               # expected chezmoi version
 ├── .emmyrc.json                  # Lua language-server/editor metadata
@@ -54,6 +56,7 @@
 | --- | --- |
 | `home/.chezmoidata/` | Shared source data for templates and generated manifests. |
 | `home/.chezmoidata/cargo.packages.yaml` | Source data for Cargo package declarations. Exported to `manifests/cargo.packages.json`. |
+| `home/.chezmoidata/linux/paru.packages.yaml` | Arch package groups and metadata for `manifests/linux.arch.packages.json`. |
 | `home/.chezmoidata/windows/scoop.packages.yaml` | Source data for Scoop package groups and package metadata. Exported to `manifests/windows.packages.json`. |
 | `home/.chezmoitemplates/` | Reusable template fragments for larger chezmoi templates. |
 | `home/.chezmoi.toml.tmpl` | Template for chezmoi's own configuration, local profile data, and secret access. |
