@@ -9,7 +9,6 @@ Write-Host "Fast deploying configurations to Scoop persist directories..." -Fore
 # ----------------------------
 # 0) Force/verbose 开关
 # ----------------------------
-$refreshApp = ([string]$env:CHEZMOI_SCOOP_REFRESH).Trim()
 $forceRaw = [string]$env:CHEZMOI_SCOOP_FORCE
 $forceRefresh = @("1", "true", "yes", "on") -contains $forceRaw.Trim().ToLowerInvariant()
 if ($forceRefresh) {
@@ -418,8 +417,7 @@ foreach ($app in $apps) {
         # ----------------------------------------------------
         # 签名快筛 (Fast Skip)
         # ----------------------------------------------------
-        # 外部笔记按映射名称显式刷新。只对声明依赖的模板计算源文件摘要。
-        $refreshTemplate = $isTmpl -and $appName -eq $refreshApp
+        # 只对声明依赖的模板计算源文件摘要。
         $inputHashes = $null
         if ($isTmpl -and $app['template_dependencies']) {
             $inputs = @($file.FullName) + @(foreach ($dependency in $app['template_dependencies']) {
@@ -429,7 +427,7 @@ foreach ($app in $apps) {
         }
 
         $fastSkip = $false
-        if (-not $forceRefresh -and -not $refreshTemplate -and $cached -and $tgtFileInfo.Exists) {
+        if (-not $forceRefresh -and $cached -and $tgtFileInfo.Exists) {
             $expectedMode = if ($isTmpl) { "tmpl" } else { "copy" }
             if (
                 $cached['targetPath'] -eq $targetFile -and
