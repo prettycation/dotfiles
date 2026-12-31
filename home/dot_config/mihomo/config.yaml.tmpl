@@ -1,3 +1,29 @@
+{{- if not (and .personal (env "BW_SESSION")) }}{{ fail "Private Mihomo rules unavailable" }}{{ end -}}
+{{- $item := bitwarden "item" "clash-verge-private-rules" -}}
+{{- if or (ne $item.name "clash-verge-private-rules") (ne (int $item.type) 2) (get $item "organizationId") (get $item "deletedDate") -}}
+  {{- fail "Invalid private rules note" -}}
+{{- end -}}
+{{- $rules := $item.notes | mustFromJson -}}
+{{- $group := $rules.proxyGroup -}}
+{{- if or (not (kindIs "string" $group)) (not (trim $group)) (regexMatch "[,[:cntrl:]]" $group) -}}
+  {{- fail "Invalid private proxy group" -}}
+{{- end -}}
+{{- range $values := list $rules.blockKeywords $rules.excludeKeywords $rules.directDomains $rules.proxyDomains -}}
+  {{- if not (kindIs "slice" $values) }}{{ fail "Invalid private rule list" }}{{ end -}}
+  {{- range $value := $values -}}
+    {{- if or (not (kindIs "string" $value)) (not (trim $value)) (regexMatch "[,[:cntrl:]]" $value) -}}
+      {{- fail "Invalid private rule value" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $block := list -}}
+{{- range $rules.blockKeywords }}{{ $block = append $block (regexQuoteMeta .) }}{{ end -}}
+{{- $exclude := list -}}
+{{- range $rules.excludeKeywords }}{{ $exclude = append $exclude (regexQuoteMeta .) }}{{ end -}}
+{{- /* Preserve this profile's original subsets. Keep the note's list order stable. */ -}}
+{{- if or (lt (len $block) 8) (lt (len $exclude) 8) (lt (len $rules.directDomains) 2) (lt (len $rules.proxyDomains) 2) -}}
+  {{- fail "Incomplete private rules" -}}
+{{- end -}}
 # --- 1. 基础设置 ---
 port: 7890
 socks-port: 7891
@@ -72,7 +98,7 @@ proxy-groups:
     use:
       - Airport # 使用上面定义的 Airport 提供商
     # 过滤掉不想用的节点
-    filter: "(?i)^(?!.*(官网|剩余|到期|重置|套餐)).*"
+    filter: {{ printf "(?i)^(?!.*(%s|剩余|%s|%s|%s)).*" (index $block 5) (index $block 1) (index $block 3) (index $block 7) | mustToJson }}
 
   # 4.3 地区分组 (利用正则筛选)
   - name: 🇭🇰 香港
@@ -109,7 +135,7 @@ proxy-groups:
     tolerance: 50
     use:
       - Airport
-    filter: "(?i)JP|Japan|日本|Tokyo"
+    filter: {{ printf "(?i)%s|%s|%s|%s" (index $exclude 0) (index $exclude 1) (index $exclude 2) (index $exclude 3) | mustToJson }}
 
   - name: 🇺🇸 美国
     type: url-test
@@ -133,14 +159,14 @@ proxy-groups:
       - 🔰 节点选择
       - DIRECT
 
-  - name: 🔞 限定区域 (No JP)
+  - name: {{ $group | mustToJson }}
     type: url-test
     url: http://www.gstatic.com/generate_204
     interval: 300
     use:
       - Airport
-    # 排除日本和中国节点 (E-Hentai 专用)
-    filter: "(?i)^(?!.*(JP|Japan|日本|CN|China)).*"
+    # 仅排除该分组原有的节点关键词
+    filter: {{ printf "(?i)^(?!.*(%s|%s|%s|%s|%s)).*" (index $exclude 0) (index $exclude 1) (index $exclude 2) (index $exclude 6) (index $exclude 7) | mustToJson }}
 
   - name: 🐟 漏网之鱼
     type: select
@@ -239,16 +265,16 @@ rule-providers:
 rules:
   # 6.1 自定义直连 (ZeroTier 等)
   - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
-  - DOMAIN-SUFFIX,todesk.com,DIRECT
-  - DOMAIN-SUFFIX,baidu.com,DIRECT
+  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" (index $rules.directDomains 0) | mustToJson }}
+  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" (index $rules.directDomains 1) | mustToJson }}
 
   # 6.2 微软/Bing (强制代理)
   - DOMAIN-SUFFIX,bing.com,Ⓜ️ 微软服务
   - DOMAIN-SUFFIX,openai.com,Ⓜ️ 微软服务
 
-  # 6.3 E-Hentai (强制避开日本)
-  - DOMAIN-SUFFIX,exhentai.org,🔞 限定区域 (No JP)
-  - DOMAIN-SUFFIX,e-hentai.org,🔞 限定区域 (No JP)
+  # 私人代理规则
+  - {{ printf "DOMAIN-SUFFIX,%s,%s" (index $rules.proxyDomains 0) $group | mustToJson }}
+  - {{ printf "DOMAIN-SUFFIX,%s,%s" (index $rules.proxyDomains 1) $group | mustToJson }}
 
   # 6.4 基础规则集 (白名单模式)
   - RULE-SET,applications,DIRECT

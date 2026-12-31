@@ -84,6 +84,11 @@ Documents/**
 .zshenv
 {{ end }}
 
+# Keep the existing Mihomo file when private rules are unavailable.
+{{- if not (and .personal (env "BW_SESSION")) }}
+.config/mihomo/config.yaml
+{{- end }}
+
 # non-personal
 {{- if not .personal }}
 .config/ghostty/**
