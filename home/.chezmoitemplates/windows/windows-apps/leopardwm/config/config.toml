@@ -16,6 +16,7 @@ mouse_resize = "free"
 focus_new_windows = true
 track_focus_changes = true
 follow_window_to_workspace = true
+skip_empty_workspaces = true
 focus_follows_mouse = false
 mouse_follows_focus = false
 fullscreen_follows_focus = false
@@ -25,6 +26,7 @@ fixed_size_windows = "float"
 new_window_placement = "new_column"
 # Drag a column to reorder it, or hold Shift to merge into another column.
 plain_drag_action = "reorder"
+drag_modifier = "Win"
 swap_chain_ghost_animation = true
 
 [appearance]
@@ -51,9 +53,8 @@ easing = "ease_out"
 reduce_motion_on_battery = true
 
 [overview]
-render = "live"
-# Keep the live previews and let Windows handle the backdrop.
-background_opacity = 0
+layout = "strip"
+zoom = 0.5
 
 [glazewm_compat]
 enabled = false
