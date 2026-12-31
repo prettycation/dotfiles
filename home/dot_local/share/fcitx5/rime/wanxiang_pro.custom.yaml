@@ -378,12 +378,12 @@ patch:
     - xform=(<qf>|<jp>)=P= # q+f 或 j+p -> P
 
     # 中排大写：A S D F G H J K L
-    - xform=(<av>|<mA>)=H= # a+v 或 ;+m -> A
+    - xform=(<av>|<mA>)=H= # a+v 或 m+; -> H
     - xform=(<sv>|<nl>)=S= # s+v 或 l+n -> S
     - xform=(<dv>|<mk>)=D= # d+v 或 k+m -> D
     - xform=(<sg>|<hl>)=F= # s+g 或 l+h -> F
     - xform=(<dg>|<hk>)=G= # d+g 或 k+h -> G
-    - xform=(<ar>|<uA>)=A= # a+r 或 u+; -> H
+    - xform=(<ar>|<uA>)=A= # a+r 或 u+; -> A
     - xform=(<xf>|<jX>)=J= # x+f 或 j+. -> J
     - xform=(<dr>|<uk>)=K= # d+r 或 u+k -> K
     - xform=(<sr>|<ul>)=L= # s+r 或 u+l -> L
