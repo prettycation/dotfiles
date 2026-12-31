@@ -1,0 +1,4 @@
+scoop:
+  # 按映射名称列出依赖外部数据的应用。每次部署都渲染模板，普通文件仍使用缓存。
+  always_render:
+    - ClashVergeRev
