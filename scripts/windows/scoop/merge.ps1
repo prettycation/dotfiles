@@ -1,0 +1,139 @@
+# A group is a pair of projections, each keyed by setting name. An absent key,
+# an empty string and JSON null have distinct representations in both projections.
+foreach ($policy in 'flow', 'windhawk') {
+    if (Test-Path -LiteralPath "$PSScriptRoot/$policy.ps1") { . "$PSScriptRoot/$policy.ps1" }
+}
+
+function Add-Setting($Groups, $Group, $Key, $Repository, $Local, $Field = $Key) {
+    if (-not $Groups.Contains($Group)) {
+        $Groups[$Group] = @{ Repository = @{}; Local = @{} }
+    }
+    if ($Repository.Contains($Field)) { $Groups[$Group].Repository[$Key] = $Repository[$Field] }
+    if ($null -ne $Local -and $Local.Contains($Field)) { $Groups[$Group].Local[$Key] = $Local[$Field] }
+}
+
+function ConvertTo-CanonicalValue($Value) {
+    if ($Value -is [Collections.IDictionary]) {
+        $sorted = [ordered]@{}
+        $keys = [string[]]@($Value.psbase.Keys)
+        [Array]::Sort($keys, [StringComparer]::Ordinal)
+        foreach ($name in $keys) { $sorted[$name] = ConvertTo-CanonicalValue $Value[$name] }
+        return $sorted
+    }
+    if ($Value -is [array]) {
+        $items = [Collections.Generic.List[object]]::new()
+        foreach ($element in $Value) { $items.Add((ConvertTo-CanonicalValue $element)) }
+        return ,$items.ToArray()
+    }
+    return $Value
+}
+
+function Get-GroupHash($Values) {
+    return Get-TextHash (ConvertTo-Json -InputObject (ConvertTo-CanonicalValue $Values) -Compress -Depth 90)
+}
+
+function Get-MergePlan($Groups, $Previous, $Initialize) {
+    $accepted = @{}
+    $writes = [ordered]@{}
+    $pending = [Collections.Generic.List[string]]::new()
+    foreach ($choice in @($KeepLocal) + @($ApplyRepository)) {
+        if ($choice -and (-not $Groups.Contains($choice) -or ($choice -in $KeepLocal -and $choice -in $ApplyRepository))) {
+            throw 'deploy: unknown or contradictory merge decision'
+        }
+    }
+    foreach ($name in $Groups.psbase.Keys) {
+        $pair = $Groups[$name]
+        $repoHash = Get-GroupHash $pair.Repository
+        $localHash = Get-GroupHash $pair.Local
+        $old = $Previous[$name]
+        if ($old -isnot [Collections.IDictionary] -or -not $old.repo -or -not $old.local) { $old = $null }
+        if ($name -in $KeepLocal -or $repoHash -ceq $localHash) {
+            # Explicit acceptance or convergence, including both sides deleting a key.
+        } elseif ($name -in $ApplyRepository -or $Initialize -or
+            ($old -and $repoHash -cne $old.repo -and $localHash -ceq $old.local) -or
+            (-not $Previous.Contains($name) -and $Previous.psbase.Count -and -not $pair.Local.psbase.Count)) {
+            $writes[$name] = $pair
+            $localHash = $repoHash
+        } else {
+            $accepted[$name] = $old ?? @{ pending = $true }
+            if (-not $old -or $repoHash -cne $old.repo) { $pending.Add($name) }
+            # A local edit alone never advances the accepted value.
+            continue
+        }
+        $accepted[$name] = @{ repo = $repoHash; local = $localHash }
+    }
+    return @{ Accepted = $accepted; Writes = $writes; Pending = $pending }
+}
+
+function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
+    $path = $Item.Target
+    $key = $Item.Key + '|' + (Get-TextHash $path.ToUpperInvariant())
+    $previous = $baseline.entries[$key]
+    if ($previous -isnot [Collections.IDictionary]) { $previous = @{} }
+    $remove = if ($Mapping.remove_settings) { $Mapping.remove_settings[$Item.Output] }
+    $isFlow = $Item.Policy -eq 'flow'
+    for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        $guard = $null
+        try {
+            $exists = [IO.File]::Exists($path)
+            $original = if ($exists) { ,([IO.File]::ReadAllBytes($path)) }
+            $before = if ($exists) { Get-Hash $original }
+            if ($isFlow) {
+                $document = Get-FlowDocument $Bytes $original $remove $Item.Private
+            } else {
+                if (-not $exists) { throw 'deploy: uninstalled mod' }
+                $document = Get-WindhawkDocument $Bytes $original $remove $path
+            }
+            if ($Item.Private) {
+                # Only an explicit private refresh can reach here. Do not fingerprint
+                # the credential, even in the merge baseline.
+                $plan = @{ Writes = $document.Groups; Pending = @() }
+            } else {
+                $plan = Get-MergePlan $document.Groups $previous ($isFlow -and -not $exists -and -not $previous.psbase.Count)
+            }
+            $updated = $null
+            if ($plan.Writes.psbase.Count) {
+                if ($isFlow -and (Test-FlowRunning)) {
+                    if ($plan.Pending.Count) { Show-Result 'pending' ("review groups: " + ($plan.Pending -join ', ')) }
+                    throw 'deploy: Flow running, retry after exit'
+                }
+                $updated = if ($isFlow) {
+                    ConvertTo-FlowBytes $document $plan.Writes
+                } else {
+                    ConvertTo-WindhawkBytes $document $plan.Writes
+                }
+                if ($exists -and (Get-Hash $updated) -ceq $before) { $updated = $null }
+            }
+            if (-not $Preview) {
+                Assert-Installation $Mapping $Install $Item
+                if ($exists) {
+                    # Block in-place changes while rechecking the snapshot. Share
+                    # deletion so that a same-directory atomic replacement can finish.
+                    $guard = [IO.File]::Open($path, 'Open', 'Read', 'Read, Delete')
+                    if ((Get-Hash ([IO.File]::ReadAllBytes($path))) -cne $before) { continue }
+                } elseif ([IO.File]::Exists($path)) { continue }
+                if ($null -ne $updated) {
+                    if ($isFlow -and (Test-FlowRunning)) { throw 'deploy: Flow running, retry after exit' }
+                    if (-not $isFlow) { Assert-ModLibrary $document.Mod $path }
+                    if (-not $exists) { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)) }
+                    Write-AtomicFile $path $updated -ReplaceExisting:$exists -ExpectedHash $before
+                    if ((Get-Hash ([IO.File]::ReadAllBytes($path))) -cne (Get-Hash $updated)) { continue }
+                }
+                if (-not $Item.Private -and (Get-GroupHash $plan.Accepted) -cne (Get-GroupHash $previous)) {
+                    $baseline.entries[$key] = $plan.Accepted
+                    $script:baselineDirty = $true
+                }
+            }
+            if ($plan.Pending.Count) { Show-Result 'pending' ("review groups: " + ($plan.Pending -join ', ')) }
+            if ($null -ne $updated) { Show-Result 'write' 'merge settings' }
+            elseif (-not $plan.Pending.Count) { Show-Result 'skip' 'no settings changes' }
+            return
+        } catch [IO.IOException] {
+            # The app can replace or lock the file while a deployment is in progress.
+            if ($attempt -lt 2) { Start-Sleep -Milliseconds 80 }
+        } finally {
+            if ($guard) { $guard.Dispose() }
+        }
+    }
+    throw 'deploy: destination changed or locked, retry later'
+}

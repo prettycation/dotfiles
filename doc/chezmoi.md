@@ -199,6 +199,55 @@ ordinary saves and full runs never retrieve private inputs from the vault.
 & $deploy -Source dot_espanso/match/account.yml.tmpl -RefreshPrivate
 ```
 
+### Flow Launcher and Windhawk
+
+The `merge` patterns in each mapping match output paths. Each setting or
+group has two accepted fingerprints, one for the repository and one for
+the destination. A local edit alone stays local. An independent repository
+edit updates just its group. If both sides changed the same group to
+different values, deployment keeps the local value and lists that group
+as pending. Other groups can still be applied.
+
+With no baseline, an existing file keeps all differences pending, including
+missing keys. Use the names from preview to accept individual differences.
+Either decision persists until another edit. The command still checks the
+rest of that file. Preview a decision by adding `-Preview`.
+
+```powershell
+$flow = '.chezmoitemplates/windows/windows-apps/flow-launcher/Settings/Settings.json.tmpl'
+& $deploy -Source $flow -Preview
+& $deploy -Source $flow -KeepLocal Hotkey -ApplyRepository CustomBrowser
+$mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-taskbar-styler.ini.tmpl'
+& $deploy -Source $mod -ApplyRepository 'Settings.controlStyles[0]'
+```
+
+- **Flow Launcher** can initialize absent files on first use. Exit Flow
+  completely and rerun the file command if it reports a running instance.
+  Flow saves on exit, so the retry reads that final version. Shortcut fields
+  are independent. Each browser or explorer list travels with its selected
+  index. Arrays retain their order. The plugin map uses IDs and manages
+  keywords, priority, search delay and the two disabled flags. Existing
+  version information, window placement, counters, history, credentials
+  and unknown local fields stay local. Only an explicit private refresh can
+  update the GitHub plugin token.
+- **Windhawk** requires an existing UTF-16LE mod INI and an installed DLL.
+  It manages `Mod.Disabled` and declared `[Settings]` keys. Each indexed
+  style target and its styles form a group. The installed DLL, architecture
+  and version stay local. Only settings changes update `SettingsChangeTime`.
+  A locked or changing destination is retried up to three times. Retry
+  the same command after the app finishes writing.
+
+Omitting a field from the repository stops managing it. An empty value
+remains a value. For an intentional deletion, omit the field and list it
+under `remove_settings` in the mapping, keyed by output path. Use dotted
+JSON field names for Flow and keys relative to `[Settings]` for Windhawk.
+For example, a Flow mapping can include the following declaration.
+
+```yaml
+remove_settings:
+  Settings/Settings.json: [PreviewHotkey]
+```
+
 ### btop on Windows
 
 Scoop links `btop.conf` and `themes` to `persist/btop`. Before the first

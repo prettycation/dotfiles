@@ -83,12 +83,20 @@ function Read-DeployState($Path, $Version) {
     return @{ version = $Version; entries = $entries }
 }
 
-function Write-AtomicFile($Path, [byte[]]$Bytes) {
+function Write-AtomicFile($Path, [byte[]]$Bytes, [switch]$ReplaceExisting, [string]$ExpectedHash) {
     $parent = [IO.Path]::GetDirectoryName($Path)
     $temp = [IO.Path]::Combine($parent, [IO.Path]::GetRandomFileName())
     try {
         [IO.File]::WriteAllBytes($temp, $Bytes)
-        [IO.File]::Move($temp, $Path, $true)
+        if ($ReplaceExisting) {
+            # A writer can still rename another file over the open handle.
+            if ($ExpectedHash -and (Get-Hash ([IO.File]::ReadAllBytes($Path))) -cne $ExpectedHash) {
+                throw [IO.IOException]::new('Destination replaced during merge')
+            }
+            [IO.File]::Replace($temp, $Path, [NullString]::Value)
+        } else {
+            [IO.File]::Move($temp, $Path)
+        }
     } finally { [IO.File]::Delete($temp) }
 }
 
@@ -96,7 +104,7 @@ function Save-DeployState($Path, $State) {
     $json = ConvertTo-Json -InputObject $State -Depth 10 -Compress
     if ([IO.File]::Exists($Path) -and [IO.File]::ReadAllText($Path) -ceq $json) { return }
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
-    Write-AtomicFile $Path ([Text.Encoding]::UTF8.GetBytes($json))
+    Write-AtomicFile $Path ([Text.Encoding]::UTF8.GetBytes($json)) -ReplaceExisting:([IO.File]::Exists($Path))
 }
 
 function Get-FileStamp($Path) {

@@ -43,8 +43,11 @@ function Show-DeployError($Failure) {
 function Invoke-DeployFile($Item, $Mapping, $Install) {
     $target = $Item.Target
     if ($Item.Private -and $scope -ne 'User') { throw 'deploy: private files require a user installation' }
-    if ($Item.Policy -and (-not (Get-Command Merge-SettingsFile -CommandType Function -ErrorAction Ignore) -or
-        $Item.Policy -notin 'flow', 'windhawk')) { throw 'deploy: merge policy unavailable' }
+    if ($Item.Policy -and ($Item.Policy -notin 'flow', 'windhawk' -or
+        -not (Get-Command "Get-$($Item.Policy)Document" -CommandType Function -ErrorAction Ignore) -or
+        -not (Get-Command Merge-SettingsFile -CommandType Function -ErrorAction Ignore))) {
+        throw 'deploy: merge policy unavailable'
+    }
     if (($KeepLocal -or $ApplyRepository) -and (-not $Item.Policy -or $Item.Private)) {
         throw 'deploy: decisions require a managed settings file'
     }
@@ -52,8 +55,9 @@ function Invoke-DeployFile($Item, $Mapping, $Install) {
     $desired = Get-DesiredFile $Item $Mapping $oldHash
     if ($desired.Hit) { Show-Result 'skip' 'cache hit'; return }
     if ($Item.Policy) {
-        $newHash = Merge-SettingsFile $Item $desired.Bytes $Mapping $Install
-        if (-not $newHash) { return }
+        Merge-SettingsFile $Item $desired.Bytes $Mapping $Install
+        # Merge decisions depend on live groups. Never cache a whole settings file.
+        $newHash = $null
     } else {
         $newHash = Get-Hash $desired.Bytes
         if ($oldHash -ceq $newHash) {
