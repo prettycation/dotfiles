@@ -91,14 +91,16 @@ layers. The panel displays bindings and never runs the actions it lists.
 | --- | --- |
 | GlazeWM | Deployed YAML, including the resize and pause modes. Open the guide from the default mode. |
 | Wiri | Deployed KDL, including relative includes and recent-window bindings. `Alt+F1` opens Wiri's native overlay. |
-| LeopardWM | Live daemon bindings plus the helper's shortcuts. In floating WezTerm, `Alt+Shift+/` selects a terminal background. Use `Alt+F1` for the guide. |
+| LeopardWM | Deployed TOML, defaults exported by `lwm.exe`, and the AutoHotkey helper's shortcuts. In floating WezTerm, `Alt+Shift+/` selects a terminal background. Use `Alt+F1` for the guide. |
 
 A full Windows `chezmoi apply` runs the [guide generator](home/.chezmoiscripts/windows/run_after_generate-window-shortcuts.ps1.tmpl)
-after Scoop deployment. It uses Nushell with `from kdl --spec 1` to build
-`GlazeWM.tsv` and `Wiri.tsv` under `%LOCALAPPDATA%\WindowShortcuts`.
-Run it again after changing bindings or included files. A file-only apply
-skips the generator. Missing Nushell or a parse error leaves existing tables
-intact. LeopardWM gets its bindings directly from the running daemon and helper.
+after Scoop deployment. It uses Nushell to build one TSV per configured manager
+under `%LOCALAPPDATA%\WindowShortcuts`. Wiri needs `from kdl --spec 1`.
+For LeopardWM, the generator runs `lwm.exe config init --output` with a temporary
+file to read the installed version's defaults. The daemon can stay stopped.
+Run a full apply again after changing bindings or included files. A file-only
+apply skips the generator. Missing tools or a parse error leave the affected
+table intact.
 
 The [PowerShell 7 launcher](home/Documents/Scripts/Show-WindowShortcuts.ps1)
 opens a table with [CapsLayer](https://github.com/prettycation/CapsLayer).

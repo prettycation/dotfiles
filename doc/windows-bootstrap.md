@@ -80,7 +80,10 @@ directory, and run the bootstrap command again.
 ## What the bootstrap runs
 
 The Windows bootstrap is an orchestrator. It loads shared helpers, prepares a
-context object, reads manifests, and runs step scripts in order.
+context object, reads manifests, and runs step scripts in order. It requires
+`windows.packages.json`, `windows.runtimes.json` and `cargo.packages.json`
+under `manifests/` before starting any step, even when a skip flag is set.
+The VS Code task reads its own extensions manifest when it runs.
 
 ```text
 scripts/bootstrap/windows/
@@ -117,7 +120,7 @@ scripts/bootstrap/windows/
 | `70-vscode.ps1` | Optionally installs VS Code extensions when `code` is available. |
 
 The Scoop settings take effect before the bootstrap adds buckets or downloads
-packages. `aria2-enabled` is `false`, so the aria2 tuning applies only when aria2
+packages. The bootstrap sets `update_nightly` to `true`. `aria2-enabled` is `false`, so the aria2 tuning applies only when aria2
 is enabled. With `show_manifest` enabled, Scoop asks for confirmation before
 installing each app.
 
@@ -147,8 +150,10 @@ can share configuration paths.
 | `YAZI_CONFIG_HOME` | `%USERPROFILE%/.config/yazi` |
 | `INTELLI_CONFIG` | `%USERPROFILE%/.config/intelli-shell/config.toml` |
 
-These directories line up with the checked-in `home/dot_config`,
-`home/dot_local/share`, `home/dot_local/state`, and `home/dot_cache` trees.
+The bootstrap writes these values to the user environment and the current
+session. A process started earlier may still have old values. Check the
+environment of the shell running chezmoi, especially `XDG_STATE_HOME` for
+the Scoop deployment cache.
 
 ## Continue with chezmoi
 

@@ -11,6 +11,7 @@
 │   ├── AppData/Local/Packages/   # Windows app data managed through chezmoi
 │   ├── Documents/                # user document-level configuration or shortcuts
 │   ├── dot_cache/                # files mapped to ~/.cache
+│   ├── dot_codex/                 # global Codex instructions
 │   ├── dot_config/               # files mapped to ~/.config
 │   ├── dot_espanso/              # espanso configuration
 │   ├── dot_glzr/glazewm/         # GlazeWM configuration
@@ -30,13 +31,14 @@
 │   ├── windows.runtimes.json
 │   ├── windows.vscode-extensions.json
 │   ├── linux.arch.packages.json
+│   ├── linux.debian.packages.json
 │   └── linux.ubuntu.packages.json
 ├── makefiles/                    # modular Make targets
 │   ├── bootstrap.mk
 │   └── chezmoi.mk
 ├── scripts/bootstrap/
 │   ├── windows/                  # tested Windows bootstrap flow
-│   └── linux/                    # experimental Linux bootstrap flow
+│   └── linux/                    # Linux bootstrap for Debian, Ubuntu and Arch
 ├── assets/                       # assets for managed apps/tools
 ├── examples/chezmoi/             # example chezmoi config
 ├── .chezmoiroot                  # points chezmoi at home/
@@ -45,7 +47,8 @@
 ├── .gitignore
 ├── LICENSE
 ├── Makefile                      # includes makefiles/*.mk
-└── install.sh                    # POSIX helper, not the tested Windows entrypoint
+├── install-vps.sh                # Debian VPS checkout and installer entrypoint
+└── install.sh                    # POSIX chezmoi helper and Debian VPS installer
 ```
 
 ## chezmoi metadata
@@ -55,7 +58,9 @@
 | `home/.chezmoidata/` | Shared source data for templates and generated manifests. |
 | `home/.chezmoidata/cargo.packages.yaml` | Source data for Cargo package declarations. Exported to `manifests/cargo.packages.json`. |
 | `home/.chezmoidata/windows/scoop.packages.yaml` | Source data for Scoop package groups and package metadata. Exported to `manifests/windows.packages.json`. |
-| `home/.chezmoitemplates/` | Reusable template fragments for larger chezmoi templates. |
+| `home/.chezmoidata/windows/scoop.yaml` | Windows app configuration sources, targets and deployment options. |
+| `home/.chezmoidata/deprecated.yaml` | Paths and Scoop apps with paused configuration deployment. |
+| `home/.chezmoitemplates/` | Shared fragments and Windows app configuration sources. |
 | `home/.chezmoi.toml.tmpl` | Template for chezmoi's own configuration, local profile data, and secret access. |
 | `home/.chezmoiexternal.toml.tmpl` | External resources that chezmoi can fetch/manage. |
 | `home/.chezmoiignore.tmpl` | Conditional ignore rules, usually platform-specific. |
@@ -81,6 +86,7 @@ Most application configuration lives under `home/dot_config/`, which maps to
 
 | Path | Purpose |
 | --- | --- |
+| `home/dot_codex/AGENTS.md.tmpl` | Global Codex instructions. On Windows the Scoop hook deploys them to `~/.codex/AGENTS.md`. |
 | `home/dot_config/atuin/` | Atuin shell history configuration. |
 | `home/dot_config/bat/` | bat themes/configuration. |
 | `home/dot_config/btop/` | btop terminal monitor configuration. |
@@ -94,7 +100,7 @@ Most application configuration lives under `home/dot_config/`, which maps to
 | `home/dot_config/kitty/` | Kitty terminal configuration. |
 | `home/dot_config/wezterm/` | WezTerm terminal configuration. |
 | `home/dot_config/mihomo/` | mihomo proxy configuration. |
-| `home/dot_config/niri/` | niri Wayland compositor configuration. |
+| `home/dot_config/exact_niri/` | niri Wayland compositor configuration. |
 | `home/dot_config/nushell/` | Nushell configuration. |
 | `home/dot_config/nvim/` | Neovim configuration. |
 | `home/dot_config/opencode/` | opencode configuration. |
@@ -104,6 +110,11 @@ Most application configuration lives under `home/dot_config/`, which maps to
 | `home/dot_config/xremap/` | xremap key remapping configuration. |
 | `home/dot_config/yazi/` | Yazi terminal file manager configuration. |
 | `home/dot_config/starship.toml.tmpl` | Starship prompt template. |
+
+For Windows apps such as Wiri and LeopardWM, follow `source_base` in
+[the Scoop mapping](../home/.chezmoidata/windows/scoop.yaml) to
+`home/.chezmoitemplates/windows/windows-apps/`. The Scoop hook deploys these
+files. The repository's root `AGENTS.md` guides work in the checkout.
 
 Additional Windows-oriented configuration is stored outside `dot_config` where
 the target application expects it, for example Windows Terminal state under
