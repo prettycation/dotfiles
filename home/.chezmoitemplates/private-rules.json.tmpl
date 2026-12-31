@@ -1,0 +1,38 @@
+{{- if not (and (get . "personal") (trim (env "BW_SESSION"))) }}
+  {{- fail "Private routing requires a personal profile and an unlocked Bitwarden session" }}
+{{- end }}
+
+{{- $item := bitwarden "item" "clash-verge-private-rules" }}
+{{- if or (ne $item.name "clash-verge-private-rules") (ne (int $item.type) 2) (get $item "organizationId") (get $item "deletedDate") }}
+  {{- fail "Invalid private routing secure note" }}
+{{- end }}
+{{- $rules := $item.notes | mustFromJson }}
+{{- if or (not (kindIs "map" $rules)) (ne (len $rules) 6) }}{{ fail "Expected six private routing fields" }}{{ end }}
+{{- $group := get $rules "proxyGroup" }}
+{{- $reserved := list
+  "DIRECT" "REJECT" "REJECT-DROP" "PASS" "GLOBAL" "COMPATIBLE" "DNS" "DNS-PROXY"
+  "🔰 节点选择" "♻️ 故障转移" "🎯 全球直连" "🛑 全局拦截" "🐟 漏网之鱼"
+  "🤖 ATLASSIAN 服务" "Ⓜ️ 微软服务" "🍎 苹果服务" "💬 电报消息" "🎥 国外媒体"
+  "🇭🇰 香港" "🇹🇼 台湾" "🇸🇬 新加坡" "🇯🇵 日本" "🇺🇸 美国"
+  "HK 香港" "TW 台湾" "SG 新加坡" "JP 日本" "US 美国" "KR 韩国" "MY 马来西亚"
+  "IN 印度" "UK 英国" "PH 菲律宾" "TH 泰国" "VN 越南" "TR 土耳其" "AR 阿根廷" }}
+{{- if or (not (kindIs "string" $group)) (not $group) (ne $group (trim $group)) (has (upper $group) $reserved) (regexMatch "[,\\p{Cc}]" $group) }}
+  {{- fail "Invalid or reserved private routing group" }}
+{{- end }}
+{{- $domain := "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$" }}
+{{- range $key := list "blockKeywords" "excludeKeywords" "blockedDomains" "directDomains" "proxyDomains" }}
+  {{- $values := get $rules $key }}
+  {{- if or (not (kindIs "slice" $values)) (not $values) }}{{ fail "Expected a nonempty private routing rule list" }}{{ end }}
+  {{- range $values }}
+    {{- if or (not (kindIs "string" .)) (not (trim .)) (regexMatch "\\p{Cc}" .) }}
+      {{- fail "Invalid private routing rule" }}
+    {{- end }}
+    {{- if and (hasSuffix "Keywords" $key) (contains "`" .) }}
+      {{- fail "Private routing keywords cannot contain backticks" }}
+    {{- end }}
+    {{- if and (hasSuffix "Domains" $key) (or (gt (len .) 253) (not (regexMatch $domain .))) }}
+      {{- fail "Invalid private routing domain suffix" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- $rules | mustToJson -}}

@@ -156,9 +156,21 @@ Put a JSON object in its Notes field. Replace these examples with your rules.
 }
 ```
 
-Use nonempty arrays of literal keywords and domain suffixes. Choose a unique
-proxy group name without commas. `blockKeywords` filters all nodes.
+Use nonempty arrays of literal keywords and domain suffixes. Mihomo uses
+backticks to separate filters, so keywords cannot contain backticks.
+Choose a unique proxy group name without commas. `blockKeywords` filters all nodes.
 `excludeKeywords` filters the dedicated group used by `proxyDomains`.
+
+Mihomo and Clash Verge Rev use the same note. Mihomo filters the Airport
+provider with all block keywords and applies the extra exclusions only to
+the dedicated group. Empty Mihomo fallback, regional and dedicated groups
+reject traffic. Region filters stay in each client. Mihomo checks
+blocked suffixes first, then custom direct rules, Microsoft rules and
+private proxy suffixes. Clash keeps its own rule order.
+
+Without a personal profile or a nonblank `BW_SESSION`, chezmoi skips
+`.config/mihomo/config.yaml`. The `private_` source prefix restricts the
+rendered file to the owner on POSIX systems.
 
 Use the same Bitwarden account for chezmoi and the CLI. If the generated
 configuration selects `rbw`, set `bitwarden.command` to `bw` for this workflow.
@@ -171,7 +183,8 @@ prevents its cache update. The hook can create parent directories before
 rendering and writes directly to the target file after rendering.
 
 The shared hook caches file metadata. A cache hit skips template rendering
-and the Bitwarden lookup. Editing only the note leaves the cache valid.
+and the Bitwarden lookup. Editing only the note or shared template
+leaves the cache valid.
 To refresh the script after such an edit, run `bw sync` and set
 `CHEZMOI_SCOOP_FORCE=1` for one apply. This forces **all** Scoop mappings
 and may overwrite local changes. Restore the previous value afterward.

@@ -1,3 +1,9 @@
+{{- $rules := includeTemplate "private-rules.json.tmpl" . | mustFromJson -}}
+{{- $group := $rules.proxyGroup -}}
+{{- $block := list -}}
+{{- range $rules.blockKeywords }}{{ $block = append $block (regexQuoteMeta .) }}{{ end -}}
+{{- $exclude := list -}}
+{{- range $rules.excludeKeywords }}{{ $exclude = append $exclude (regexQuoteMeta .) }}{{ end -}}
 # --- 1. 基础设置 ---
 port: 7890
 socks-port: 7891
@@ -8,9 +14,9 @@ log-level: info
 ipv6: false
 external-controller: 127.0.0.1:9090 # API 端口
 {{- if .mihomo_secret }}
-secret: {{ .mihomo_secret }}
+secret: {{ .mihomo_secret | mustToJson }}
 {{- else}}
-secret: {{ (bitwarden "item" "mihomo-secret").login.password }} # API 密钥 (留空则无)
+secret: {{ (bitwarden "item" "mihomo-secret").login.password | mustToJson }} # API 密钥 (留空则无)
 {{- end}}
 
 # --- 2. DNS 配置 (Fake-IP) ---
@@ -39,10 +45,11 @@ proxy-providers:
   Airport:
     type: http
     {{- if .airport_sub }}
-    url: {{ .airport_sub }}
+    url: {{ .airport_sub | mustToJson }}
     {{- else }}
-    url: {{ (bitwarden "item" "airport-sub").login.password}}
+    url: {{ (bitwarden "item" "airport-sub").login.password | mustToJson }}
     {{- end }}
+    exclude-filter: {{ printf "(?i)%s" (join "|" $block) | mustToJson }}
     interval: 3600
     path: ./airport.yaml
     health-check:
@@ -67,16 +74,16 @@ proxy-groups:
   # 4.2 自动故障转移
   - name: ♻️ 故障转移
     type: fallback
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     use:
       - Airport # 使用上面定义的 Airport 提供商
-    # 过滤掉不想用的节点
-    filter: "(?i)^(?!.*(官网|剩余|到期|重置|套餐)).*"
 
   # 4.3 地区分组 (利用正则筛选)
   - name: 🇭🇰 香港
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -86,6 +93,7 @@ proxy-groups:
 
   - name: 🇹🇼 台湾
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -95,6 +103,7 @@ proxy-groups:
 
   - name: 🇸🇬 新加坡
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -104,6 +113,7 @@ proxy-groups:
 
   - name: 🇯🇵 日本
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -113,6 +123,7 @@ proxy-groups:
 
   - name: 🇺🇸 美国
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -133,14 +144,14 @@ proxy-groups:
       - 🔰 节点选择
       - DIRECT
 
-  - name: 🔞 限定区域 (No JP)
+  - name: {{ $group | mustToJson }}
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     use:
       - Airport
-    # 排除日本和中国节点 (E-Hentai 专用)
-    filter: "(?i)^(?!.*(JP|Japan|日本|CN|China)).*"
+    exclude-filter: {{ printf "(?i)%s" (join "|" $exclude) | mustToJson }}
 
   - name: 🐟 漏网之鱼
     type: select
@@ -237,18 +248,24 @@ rule-providers:
 
 # --- 6. 规则链 (Rules) ---
 rules:
+  {{- range $rules.blockedDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,REJECT" . | mustToJson }}
+  {{- end }}
+
   # 6.1 自定义直连 (ZeroTier 等)
   - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
-  - DOMAIN-SUFFIX,todesk.com,DIRECT
-  - DOMAIN-SUFFIX,baidu.com,DIRECT
+  {{- range $rules.directDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" . | mustToJson }}
+  {{- end }}
 
   # 6.2 微软/Bing (强制代理)
   - DOMAIN-SUFFIX,bing.com,Ⓜ️ 微软服务
   - DOMAIN-SUFFIX,openai.com,Ⓜ️ 微软服务
 
-  # 6.3 E-Hentai (强制避开日本)
-  - DOMAIN-SUFFIX,exhentai.org,🔞 限定区域 (No JP)
-  - DOMAIN-SUFFIX,e-hentai.org,🔞 限定区域 (No JP)
+  # 私人代理规则
+  {{- range $rules.proxyDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,%s" . $group | mustToJson }}
+  {{- end }}
 
   # 6.4 基础规则集 (白名单模式)
   - RULE-SET,applications,DIRECT
