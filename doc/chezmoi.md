@@ -142,16 +142,62 @@ Set `ignore_path` for files or directories that would otherwise be applied
 directly through a Scoop-managed link. If a target or cache path is unexpected,
 see [Scoop deployment troubleshooting](troubleshooting.md#scoop-deployment-paths).
 
-The [Windows Scoop deployment hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
-copies the mapped files. Review the scope of the apply before running it.
-A file-only apply excludes the hook and bypasses this deployment workflow.
+The [full hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
+and [targeted command](../scripts/windows/deploy-scoop.ps1) use the same
+mappings and write policies. A file-only `chezmoi apply` skips the hook.
+From the repository root in PowerShell 7, preview and deploy a single file
+without running other hooks, installing packages or updating manifests.
 
-The hook uses `SCOOP` from the current process or defaults to `~/scoop`.
-It stores its cache in `$XDG_STATE_HOME/chezmoi/scoop-deploy-state.json`.
-Check both variables in the shell running chezmoi. If `XDG_STATE_HOME` is
-empty or relative, the cache path can resolve inside the working directory.
-For a shared template used by a mapped file, list its source-relative path
-in `template_dependencies` so a change invalidates the cached render.
+```powershell
+$deploy = './scripts/windows/deploy-scoop.ps1'
+$source = '.chezmoitemplates/windows/windows-apps/wiri/config/binds.kdl'
+& $deploy -Source $source -Preview
+& $deploy -Source $source
+& $deploy -App Wiri -Preview
+& $deploy -All -Preview
+```
+
+`-Source` accepts absolute paths or paths relative to `home/`. It selects the
+mapped file and templates that list the source in `template_dependencies`.
+`-App` accepts `name` or `scoop_app`. Use `-All` for every active mapping.
+Excluded, paused, unknown or ambiguous paths never widen the request.
+Preview lists each destination, scope, action and reason without writing
+targets or state. Exit codes are 0 for success, 1 for failure and 2 for
+pending work. Failures take precedence. A full run skips uninstalled apps.
+It saves successful results even if a different file fails.
+
+The resolver checks absolute Process, User and Machine settings in that
+order. For `SCOOP` and `SCOOP_GLOBAL` the first configured root with an
+`apps` directory wins. Without an absolute setting the defaults are
+`~/scoop` and `$env:ProgramData/scoop`. For `XDG_STATE_HOME` the first
+absolute setting wins even if the directory is new. It defaults to
+`~/.local/state`. Preview identifies the selected scope and reports differing
+settings. A valid but outdated override can be corrected for the current
+shell. See [troubleshooting](troubleshooting.md#scoop-deployment-paths).
+
+An installation needs a valid `current` directory and matching manifest and
+install records. User installations take precedence over global ones.
+Declared abyss links require exactly one matching record of the expected
+type under the installation's persist tree. Static files copy byte for byte.
+Templates use `target_encoding`. Unchanged bytes are left alone. `-Force`
+or `CHEZMOI_SCOOP_FORCE=1` bypasses ordinary cache hits while preserving
+merge and private-input checks. A missing merge policy leaves its file pending.
+
+Under the selected state directory, `chezmoi/scoop-deploy-state.json` is
+a disposable render cache. Version 1 entries are rechecked on first use.
+Keep `chezmoi/scoop-merge-baselines.json` separately. Removing it loses
+accepted decisions. Concurrent jobs serialize reads and updates. An app or
+full run prunes obsolete cache entries without deleting deployed files.
+
+Declare private template inputs in `private_inputs`. Only explicit
+`-RefreshPrivate` with `-Source` or `-App` can render them, and only for a
+user installation. Refresh after changing a secret or reinitializing the
+personal profile. Missing inputs leave the existing output alone. Preview,
+ordinary saves and full runs never retrieve private inputs from the vault.
+
+```powershell
+& $deploy -Source dot_espanso/match/account.yml.tmpl -RefreshPrivate
+```
 
 ### btop on Windows
 
@@ -179,11 +225,8 @@ the global logic twice. The mapping leaves client settings and TUN controls
 alone. It does not reload Clash Verge Rev.
 
 Use a personal Windows profile with PowerShell 7 and a per-user abyss
-installation. Set `SCOOP` if the installation is outside `~/scoop`, and set
-`XDG_STATE_HOME` for the hook's cache. The shared Scoop hook resolves the
-destination from the Scoop link record or the application's persist
-directory. It can also select a global installation. Before deploying
-private rules, check that the target belongs to your user account.
+installation. Check the selected user destination with `-Preview` before
+refreshing the private rules.
 
 Create one personal Bitwarden Secure Note named `clash-verge-private-rules`.
 Put a JSON object in its Notes field. Replace these examples with your rules.
@@ -217,24 +260,19 @@ rendered file to the owner on POSIX systems.
 
 Use the same Bitwarden account for chezmoi and the CLI. If the generated
 configuration selects `rbw`, set `bitwarden.command` to `bw` for this workflow.
-Unlock the CLI as described above. In the same shell, keep `BW_SESSION`
-available, set `BW_NOINTERACTION=true`, run `bw sync` and review the scope
-of `chezmoi apply`. If the template cannot read the note or validate its
-fields, rendering stops before the script is written. Clash runs last so
-the other apps can deploy first. A render error still fails the hook and
-prevents its cache update. The hook can create parent directories before
-rendering and writes directly to the target file after rendering.
+After unlocking the CLI as described above, keep `BW_SESSION` available
+in the same shell. Run `bw sync` and refresh just this file.
 
-The Clash mapping in `scoop.yaml` lists the shared rules template under
-`template_dependencies`. The hook hashes the entry template and its listed
-dependencies. A cache hit skips rendering and the Bitwarden lookup. Unlock
-the vault for the first run after upgrading, a cache miss, or a change to
-either template. Identical output leaves the target file untouched.
+```powershell
+$rules = '.chezmoitemplates/private-rules.json.tmpl'
+& $deploy -Source $rules -Preview
+& $deploy -Source $rules -RefreshPrivate
+```
 
-Changes to the Bitwarden note alone do not invalidate the cache. After
-`bw sync`, the next cache miss picks up the updated rules. The existing
-`CHEZMOI_SCOOP_FORCE=1` option rewrites **all** Scoop mappings and can
-overwrite local changes.
+This dependency selects only Clash's `profiles/Script.js` in Scoop.
+Mihomo keeps its own profile and vault checks under chezmoi. Changing the
+note alone cannot invalidate a cache hit. Refresh explicitly after a note
+change. Invalid rules fail rendering before the existing script is touched.
 
 The rendered script and the YAML files generated by Clash Verge Rev can
 contain the rules in plain text. Keep them and any backups out of Git.

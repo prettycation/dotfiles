@@ -26,12 +26,12 @@ Open PowerShell 7 (`pwsh`) as Administrator in the repository root and rerun.
 
 ## Scoop deployment paths
 
-If the [deployment hook](chezmoi.md#windows-scoop-managed-configuration) skips
-installed apps or writes `chezmoi/scoop-deploy-state.json` in the checkout,
-compare the paths in the shell running chezmoi with the persistent settings.
+Run `./scripts/windows/deploy-scoop.ps1 -App Wiri -Preview` from the
+repository root to check the [selected paths](chezmoi.md#windows-scoop-managed-configuration).
+Compare the shell's paths with the persistent settings.
 
 ```powershell
-foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
+foreach ($name in 'SCOOP', 'SCOOP_GLOBAL', 'XDG_STATE_HOME') {
     foreach ($scope in 'Process', 'User', 'Machine') {
         [pscustomobject]@{
             Name  = $name
@@ -42,10 +42,10 @@ foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
 }
 ```
 
-The hook reads the Process values. It defaults to `~/scoop` for per-user apps
-when `SCOOP` is blank. It needs an absolute `XDG_STATE_HOME` for the cache.
-Step 05 sets the latter for the user and the bootstrap process. An older
-terminal or agent may still pass stale values to child processes.
+Relative values are ignored. A valid process override still takes precedence.
+An old terminal or editor may pass stale paths to its children. Step 05 sets
+`XDG_STATE_HOME` for the user and the bootstrap process. If an old version
+created a cache inside the checkout, the new command ignores it.
 
 If a persistent value appears empty, verify read access to `HKCU:\Environment`
 or `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` first.

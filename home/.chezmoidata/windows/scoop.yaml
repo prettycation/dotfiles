@@ -45,6 +45,9 @@ scoop:
       source_base: "dot_espanso"
       target_base: ".espanso"
       ignore_path: ".espanso"
+      private_inputs:
+        match/account.yml.tmpl: [gmail, email, qmail]
+        match/password.yml.tmpl: [kp_password, wd_password, gm_password, bw_password, et_password, cb_password, tg_password]
 
     - name: "eza"
       scoop_app: "eza-community.eza"
@@ -62,6 +65,10 @@ scoop:
       scoop_app: "flow-launcher"
       source_base: ".chezmoitemplates/windows/windows-apps/flow-launcher"
       target_base: "UserData"
+      merge:
+        "Settings/*.json": flow
+      private_inputs:
+        Settings/Plugins/Flow.Plugin.Github/Settings.json.tmpl: [github_token]
 
     - name: "InputTip"
       scoop_app: "abgox.InputTip-zip"
@@ -124,11 +131,13 @@ scoop:
         - "config.kdl"
         - "config/*.kdl"
 
-    - name: "windhawk" # 每次配置变更需要修改 SettingsChangeTime 的值与之前相异
+    - name: "windhawk"
       scoop_app: "windhawk"
       source_base: ".chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods"
       target_base: "AppData/Engine/Mods"
       target_encoding: "utf-16-bom"
+      merge:
+        "*.ini": windhawk
 
     # - name: "wezterm"
     #   scoop_app: "wez.wezterm"
@@ -136,12 +145,13 @@ scoop:
     #   target_base: ".config/wezterm"
     #   ignore_path: ".config/wezterm"
 
-    # 最后部署，避免保险库未解锁时中断其他应用的配置。
     - name: "ClashVergeRev"
       scoop_app: "ClashVergeRev.ClashVergeRev"
       source_base: ".chezmoitemplates/windows/windows-apps/clash-verge-rev"
       target_base: "AppData/Roaming/io.github.clash-verge-rev.clash-verge-rev"
       includes:
         - "profiles/Script.js.tmpl"
+      private_inputs:
+        profiles/Script.js.tmpl: [BW_SESSION]
       template_dependencies: # 相对于 chezmoi 源目录，变更时重新渲染
         - ".chezmoitemplates/private-rules.json.tmpl"
