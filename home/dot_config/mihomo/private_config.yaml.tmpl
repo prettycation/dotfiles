@@ -74,6 +74,7 @@ proxy-groups:
   # 4.2 自动故障转移
   - name: ♻️ 故障转移
     type: fallback
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     use:
@@ -82,6 +83,7 @@ proxy-groups:
   # 4.3 地区分组 (利用正则筛选)
   - name: 🇭🇰 香港
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -91,6 +93,7 @@ proxy-groups:
 
   - name: 🇹🇼 台湾
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -100,6 +103,7 @@ proxy-groups:
 
   - name: 🇸🇬 新加坡
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -109,6 +113,7 @@ proxy-groups:
 
   - name: 🇯🇵 日本
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -118,6 +123,7 @@ proxy-groups:
 
   - name: 🇺🇸 美国
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
@@ -140,6 +146,7 @@ proxy-groups:
 
   - name: {{ $group | mustToJson }}
     type: url-test
+    empty-fallback: REJECT
     url: http://www.gstatic.com/generate_204
     interval: 300
     use:

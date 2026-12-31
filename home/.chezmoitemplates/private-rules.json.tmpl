@@ -27,6 +27,9 @@
     {{- if or (not (kindIs "string" .)) (not (trim .)) (regexMatch "\\p{Cc}" .) }}
       {{- fail "Invalid private routing rule" }}
     {{- end }}
+    {{- if and (hasSuffix "Keywords" $key) (contains "`" .) }}
+      {{- fail "Private routing keywords cannot contain backticks" }}
+    {{- end }}
     {{- if and (hasSuffix "Domains" $key) (or (gt (len .) 253) (not (regexMatch $domain .))) }}
       {{- fail "Invalid private routing domain suffix" }}
     {{- end }}
