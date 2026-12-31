@@ -1,0 +1,186 @@
+-- Use the path of each write, including :saveas and buffers open before VeryLazy.
+do
+  local repo = {{ .chezmoi.workingTree | quote }}
+  local source = {{ .chezmoi.sourceDir | quote }}
+  local config = {{ .chezmoi.configFile | quote }}
+  local destination = {{ .chezmoi.destDir | quote }}
+  local mappings = {
+    {{- range .scoop.apps }}
+    {{ .source_base | lower | quote }},
+    {{- range (get . "template_dependencies" | default list) }}
+    {{ . | lower | quote }},
+    {{- end }}
+    {{- end }}
+  }
+
+  local function physical(path)
+    local real = vim.uv.fs_realpath(path)
+    return real and real:gsub("\\", "/")
+  end
+
+  local root = physical(source) or source
+  local prefix = root:lower() .. "/"
+  local directory = vim.fn.stdpath("state") .. "/chezmoi-saves/" .. vim.fn.sha256(prefix)
+  local group = vim.api.nvim_create_augroup("personal_chezmoi_saves", { clear = true })
+  local queued, running = {}, nil
+
+  -- Use one marker per write. A late callback can only remove its own marker,
+  -- even if another Neovim instance saved the same source in the meantime.
+  local function begin(job)
+    local ok = pcall(function()
+      vim.fn.mkdir(directory, "p")
+      local id = vim.fn.sha256(job.key) .. "."
+      local old = {}
+      for name, kind in vim.fs.dir(directory) do
+        if kind == "file" and vim.startswith(name, id) then
+          table.insert(old, directory .. "/" .. name)
+        end
+      end
+      job.marker = directory .. "/" .. id .. vim.fn.getpid() .. "." .. vim.uv.hrtime()
+      assert(vim.fn.writefile({ job.relative }, job.marker .. ".pending") == 0)
+      for _, path in ipairs(old) do
+        vim.uv.fs_unlink(path)
+      end
+    end)
+    if not ok then
+      vim.notify("Could not save chezmoi status", vim.log.levels.WARN)
+    end
+  end
+
+  local function record(job, status)
+    if job.marker then
+      local path = job.marker .. ".pending"
+      if not vim.uv.fs_stat(path) then
+        return
+      end
+      if not status then
+        vim.uv.fs_unlink(path)
+      elseif status == "failed" then
+        vim.uv.fs_rename(path, job.marker .. ".failed")
+      end
+    end
+    if status then
+      vim.notify("Deployment " .. status .. ". Check :ChezmoiSaveStatus", vim.log.levels.WARN)
+    end
+  end
+
+  vim.api.nvim_create_user_command("ChezmoiSaveStatus", function()
+    local lines = {}
+    if vim.uv.fs_stat(directory) then
+      for name, kind in vim.fs.dir(directory) do
+        local status = name:match("%.(%a+)$")
+        if kind == "file" and (status == "pending" or status == "failed") then
+          local ok, data = pcall(vim.fn.readfile, directory .. "/" .. name, "", 1)
+          if ok and data[1] then
+            table.insert(lines, status .. " " .. data[1])
+          end
+        end
+      end
+    end
+    table.sort(lines)
+    print(#lines > 0 and table.concat(lines, "\n") or "No outstanding chezmoi saves")
+  end, {})
+
+  local function run_next()
+    if running then
+      return
+    end
+    local key, job = next(queued)
+    if not job then
+      return
+    end
+    queued[key], running = nil, job
+    local function finish(result)
+      running = nil
+      if not queued[key] then
+        local status
+        if result.code == 2 or result.code == 124 then
+          status = "pending"
+        elseif result.code ~= 0 or (result.signal or 0) ~= 0 then
+          status = "failed"
+        end
+        record(job, status)
+      end
+      run_next()
+    end
+    local ok = pcall(vim.system, {
+      "pwsh", "-NoProfile", "-NonInteractive", "-File", repo .. "/scripts/windows/deploy-scoop.ps1",
+      "-Source", job.path, "-Config", config, "-Destination", destination,
+    }, { stdout = false, stderr = false, timeout = 60000 }, vim.schedule_wrap(finish))
+    if not ok then
+      finish({ code = 1 })
+    end
+  end
+
+  local function apply_file(job)
+    -- Keep normal dotfiles on chezmoi.nvim. Exclude hooks and vault lookups.
+    local code
+    local ok = pcall(function()
+      -- chezmoi.nvim splits '=' in args. Keep the selected file in targets.
+      assert(not (repo .. config .. destination):find("=", 1, true))
+      require("chezmoi.commands").apply({
+        targets = { source .. "/" .. job.relative },
+        args = {
+          "--source", repo, "--config", config, "--destination", destination,
+          "--include", "files,symlinks", "--skip-secrets", "--source-path",
+        },
+        on_stderr = function() end,
+        on_exit = function(_, exit)
+          code = exit
+        end,
+      })
+    end)
+    if ok and code == 0 then
+      record(job)
+      vim.notify("Successfully applied")
+    else
+      record(job, "failed")
+    end
+  end
+
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = group,
+    callback = function(ev)
+      local path = physical(ev.match)
+      if not path or not vim.startswith(path:lower(), prefix) then
+        return
+      end
+      local relative = path:sub(#prefix + 1)
+      local key = relative:lower()
+      local job = { path = path, relative = relative, key = key }
+      for _, base in ipairs(mappings) do
+        if key == base or vim.startswith(key, base .. "/") then
+          queued[key] = job
+          begin(job)
+          vim.defer_fn(function()
+            if queued[key] == job then
+              run_next()
+            end
+          end, 150)
+          return
+        end
+      end
+      if vim.startswith(key, ".chezmoi") or vim.fs.basename(key):match("^run_") then
+        return
+      end
+      begin(job)
+      if vim.startswith(key, "dot_ssh/") or key == "dot_config/mihomo/private_config.yaml.tmpl" then
+        record(job, "pending")
+        return
+      end
+      apply_file(job)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = group,
+    callback = function()
+      run_next()
+      if not vim.wait(5000, function()
+        return not running and not next(queued)
+      end, 20) then
+        vim.notify("Deployment pending. Check :ChezmoiSaveStatus on restart", vim.log.levels.WARN)
+      end
+    end,
+  })
+end

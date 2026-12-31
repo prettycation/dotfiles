@@ -199,6 +199,38 @@ ordinary saves and full runs never retrieve private inputs from the vault.
 & $deploy -Source dot_espanso/match/account.yml.tmpl -RefreshPrivate
 ```
 
+### Saving from Neovim on Windows
+
+Apply the Neovim configuration and restart Neovim after changing Scoop
+mappings. The Windows [save handler](../home/.chezmoitemplates/windows/windows-apps/chezmoi-save.lua.tmpl)
+replaces the LazyVim watcher. Each write checks the actual path, including
+after `:saveas`. Ordinary sources use `chezmoi.nvim` for a file-only apply.
+SSH and private Mihomo templates need a manual apply with the vault unlocked.
+Saving a mapped source or declared dependency runs only `-Source`. The
+command checks the current mapping, installation and merge policy again.
+
+Rapid saves to the same path coalesce. Different paths run in sequence.
+On exit Neovim waits up to five seconds for the queue. Run
+`:ChezmoiSaveStatus` in the current or next session to see unconfirmed
+(`pending`) and failed saves. The status stores the source-relative path
+and outcome under Neovim's state directory. It omits file contents and
+child process output. A timeout leaves the saved source intact.
+
+To investigate, use the reported path in a preview. Resolve any conflict
+or exit the running app, then save the file again to retry and clear its
+status on success. You can also retry just that source from the repository
+root. A manual command does not update Neovim's status.
+
+```powershell
+$source = '.chezmoitemplates/windows/windows-apps/wiri/config/binds.kdl'
+./scripts/windows/deploy-scoop.ps1 -Source $source -Preview
+./scripts/windows/deploy-scoop.ps1 -Source $source
+```
+
+For a private Scoop input, use the explicit refresh above. For an ordinary
+source, inspect the target with `chezmoi diff --source-path <source-file>`
+and apply only that file with `chezmoi apply --source-path <source-file>`.
+
 ### Flow Launcher and Windhawk
 
 The `merge` patterns in each mapping match output paths. Each setting or
