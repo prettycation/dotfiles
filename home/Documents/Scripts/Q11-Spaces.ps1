@@ -49,23 +49,51 @@ public static class Q11Spaces {
     // because Windows may deliver Space-up later than the matrix transition.
     public sealed class Snapshot {
         int current, peak, serial, published = -1;
-        long lastWrite, lastHeld, started, lastBoth;
+        long lastWrite, lastHeld, started, lastBoth, released;
         public string Update(long ms, int mask, long unix) {
+            // A direct left/right swap missed a release, not an overlap.
+            // The same switch can bounce back for a few ms while a letter is
+            // still down. Only debounce that side, never a swap or a second bar.
+            if (mask == 0 && current != 0) released = ms;
+            bool rebound = current == 0 && (mask == 1 || mask == 2) &&
+                           mask == peak && ms - released <= 12;
+            bool newPress = mask != 0 && (current & mask) == 0 && !rebound;
             if (mask != 0) {
-                if (current == 0) { serial = (serial + 1) % 1000000; peak = 0; started = ms; }
+                if (newPress) { serial = (serial + 1) % 1000000; started = ms; }
                 lastHeld = ms;
                 if (mask == 3) lastBoth = ms;
-                if (peak == 3 && ms - lastBoth > 80) peak = 0;
-                peak |= mask;
+                if (newPress || peak != 3 || ms - lastBoth > 80) peak = mask;
             } else if (ms - lastHeld > 80) peak = 0;
             current = mask;
             // Bit 2 marks a fresh single press during the Q11's second-space transition.
             int status = (mask == 1 || mask == 2) && ms - started < 40 ? mask + 4 : mask;
             int value = status * 4 + peak;
-            if (published == value && ms - lastWrite < 500) return null;
+            if (!newPress && published == value && ms - lastWrite < 500) return null;
             published = value;
             lastWrite = ms;
             return FormattableString.Invariant($"Q1 {unix:D10} {serial:D6} {status}{peak}\n");
+        }
+    }
+
+    // WaitOne(1) can round up to an entire ~16 ms system tick. A private timer
+    // adds a short idle gap without changing the system-wide timer resolution.
+    sealed class IdleTimer : WaitHandle {
+        [DllImport("kernel32.dll")]
+        static extern SafeWaitHandle CreateWaitableTimerExW(IntPtr sa, IntPtr name, uint flags, uint access);
+        [DllImport("kernel32.dll")]
+        static extern bool SetWaitableTimer(SafeWaitHandle timer, ref long due, int period,
+                                            IntPtr callback, IntPtr arg, bool resume);
+        public IdleTimer() {
+            const uint highResolution = 2, modifyAndWait = 0x100002;
+            SafeWaitHandle = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, highResolution, modifyAndWait);
+        }
+        public void Pause() {
+            // A relative 0.5 ms request adds about 1 ms here. Keep normal polling
+            // if the Windows version does not support high-resolution timers.
+            long due = -5000;
+            if (!SafeWaitHandle.IsInvalid &&
+                SetWaitableTimer(SafeWaitHandle, ref due, 0, IntPtr.Zero, IntPtr.Zero, false))
+                WaitOne(10);
         }
     }
 
@@ -89,14 +117,19 @@ public static class Q11Spaces {
                 request[2] = 3;
                 var clock = Stopwatch.StartNew();
                 var state = new Snapshot();
+                long activeUntil = 0;
+                using (var idle = new IdleTimer())
                 using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1)) {
                     File.SetAttributes(path, FileAttributes.Temporary);
                     try {
                         while (!stop.WaitOne(0)) {
+                            if (clock.ElapsedMilliseconds >= activeUntil) idle.Pause();
                             Query(hid, request, reply);
                             int mask = ((reply[14] & 64) != 0 ? 1 : 0) | ((reply[26] & 2) != 0 ? 2 : 0);
                             Array.Clear(reply, 0, reply.Length);
-                            var frame = state.Update(clock.ElapsedMilliseconds, mask, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                            long ms = clock.ElapsedMilliseconds;
+                            if (mask != 0) activeUntil = ms + 1500;
+                            var frame = state.Update(ms, mask, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
                             if (frame == null) continue;
                             var bytes = System.Text.Encoding.ASCII.GetBytes(frame);
                             output.Position = 0;
@@ -109,14 +142,18 @@ public static class Q11Spaces {
     }
 }
 '@
-    do {
+    $retrySeconds = 15
+    while (!$event.WaitOne(0)) {
         $interfaces = @(& "$env:SystemRoot\System32\pnputil.exe" /enum-interfaces /class '{4D1E55B2-F16F-11CF-88CB-001111000030}' /enabled |
             ForEach-Object {
                 if ($_ -match '(\\\\\?\\HID#VID_3434&PID_01E0&MI_01#[^ ]+?#\{4d1e55b2-f16f-11cf-88cb-001111000030\})') { $Matches[1] }
             })
         if ($interfaces.Count -eq 1) {
+            $retrySeconds = 15
             try { [Q11Spaces]::Run($interfaces[0], $path, $event) }
             catch { Write-Verbose $_.Exception.Message }
         }
-    } until ($event.WaitOne(15000))
+        if ($event.WaitOne($retrySeconds * 1000)) { break }
+        $retrySeconds = [Math]::Min(300, $retrySeconds * 2)
+    }
 } finally { $event.Dispose() }

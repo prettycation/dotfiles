@@ -150,6 +150,7 @@ function M.init(env)
             log.info("Q11 snapshot: " .. (err or "ready"))
         end)
     end
+    env.detached = {}
     env.original = Projection()
     env.original:load(env.engine.schema.config:get_list("kmm/original"))
 end
@@ -160,49 +161,111 @@ local function enabled(ctx)
         and not ctx:get_option("s2tw")
 end
 
--- Q11 按下第二个空格时会先发送一次 Space-up，再补 Space-down。
--- 第二侧矩阵偶尔晚到一帧。组合中极短的首次释放也等下一次松键，不在 Lua 中等待。
+-- 只用同一次按压的矩阵帧更新侧别。松键后的 00 不能抹掉已确认的侧别。
+local function observe(press, now, peak, seq)
+    if not seq or peak == 0 or (press.seq and press.seq ~= seq) then return end
+    if now ~= 0 or seq ~= press.idle then
+        press.seq, press.side = seq, peak
+    end
+end
+
+local function replay(env, key)
+    env.replaying = true
+    env.engine:process_key(key)
+    env.replaying = nil
+end
+
+-- 首松结算后，原生并击器仍记着按住的字母。在下一组开始前先让它们
+-- 退出原生按键集合，否则旧字母的松键会提前结算新组（甚至只打出空格）。
+local function detach(env)
+    if not env.tail then return end
+    for code in pairs(env.tail) do
+        replay(env, KeyEvent(code, 1 << 30))
+        env.detached[code] = true
+    end
+    env.tail, env.finished_space = nil, nil
+end
+
 local function space_event(key, env)
-    if env.deferred then
-        local release = env.deferred
-        env.deferred = nil
-        if key.keycode ~= 32 or key:release() then
-            env.replaying = true
-            env.engine:process_key(release)
-            env.replaying = nil
+    if env.replaying then return 2 end
+    local code, up = key.keycode, key:release()
+    local active = enabled(env.engine.context)
+    local press = env.press
+    if not active or (not up and key.modifier ~= 0) or code < 32 or code > 122 then
+        -- 回车、方向键或快捷键也会结束等待，先交还上一个空格。
+        if active and press and press.deferred then
+            press.up = true
+            replay(env, press.deferred)
         end
-    end
-    if key.keycode ~= 32 then
-        if key.keycode >= 32 and key.keycode <= 122 then
-            env.letter = not key:release() and key.modifier == 0
-        else
-            env.letter = nil
-        end
-        env.finished_space = nil
+        env.press, env.tail, env.finished_space = nil, nil, nil
+        env.detached = {}
         return 2
     end
-    if not enabled(env.engine.context) or (not key:release() and key.modifier ~= 0) then
-        env.space, env.bounce, env.finished_space = nil, nil, nil
-        return 2
-    end
-    local now, _, seq, fresh = snapshot()
-    -- 空格先松开并完成一简后，字母仍按住时，抑制同组额外的空格按下。
-    -- 字母松开或下一组开始即清除。单独空格不设置该标记。
-    if env.finished_space and now and not key:release() then
-        env.finished_space = nil
+    if env.detached[code] then
+        if up then env.detached[code] = nil end
         return 1
     end
-    if key:release() then
-        if not env.replaying and env.space and (now == 3 or (fresh and env.letter)) and env.bounce ~= seq then
-            if fresh then env.deferred = KeyEvent(32, key.modifier) end
-            env.bounce = seq
+
+    local now, peak, seq, fresh, repeated_tap
+    if code == 32 or (press and press.deferred) then
+        now, peak, seq, fresh = snapshot()
+    end
+    if press and press.deferred then
+        observe(press, now, peak, seq)
+        local release = press.deferred
+        press.deferred = nil
+        -- Q11 的第二个空格会先发 Space-up，再发同序号的 Space-down。
+        -- 两个空格可以都先于字母按下。其他事件到来时先补回原来的松键。
+        if code == 32 and not up and seq == press.seq and (now ~= 0 or peak == 3) then
             return 1
         end
-        env.space, env.bounce = nil, nil
-    elseif env.space and env.bounce and env.bounce == seq then
-        return 1
-    else
-        env.space = true
+        -- 两次独立点按连在一起时，不把第二个空格留到下一次输入。
+        repeated_tap = code == 32 and not up and seq ~= press.seq
+            and not env.engine.context:is_composing()
+        press.up = true
+        replay(env, release)
+    end
+    if code ~= 32 then
+        if env.tail then
+            if up then
+                env.tail[code] = nil
+                if not next(env.tail) then env.tail, env.finished_space = nil, nil end
+            elseif not env.tail[code] then
+                detach(env)
+            end
+        end
+        return 2
+    end
+    if not up then
+        -- 空闲帧可能还保留上一组的序号，新按键的矩阵帧会稍后抵达。
+        if seq and seq == env.finished_space and now ~= 0 then return 1 end
+        detach(env)
+        env.finished_space = nil
+        if press and not press.up and press.seq == seq then
+            observe(press, now, peak, seq)
+            if press.bounce then return 1 end
+        else
+            press = { idle = now == 0 and seq or nil, repeated_tap = repeated_tap }
+            observe(press, now, peak, seq)
+            env.press = press
+        end
+    elseif press and not press.up then
+        observe(press, now, peak, seq)
+        local tap = press.repeated_tap and not env.engine.context:is_composing()
+        if not press.bounce and seq == press.seq and (now == 3 or (fresh and not tap)) then
+            -- 真正的候选应立即确认。组键提示也会使 is_composing() 为真，
+            -- 但它没有输入串。等原生处理完这次选词再过滤同序号的重复按下。
+            if env.engine.context.input ~= "" then
+                press.up = true
+                replay(env, key)
+                env.finished_space = seq
+            else
+                press.bounce = true
+                if now ~= 3 then press.deferred = KeyEvent(32, key.modifier) end
+            end
+            return 1
+        end
+        press.up = true
     end
     return 2
 end
@@ -214,21 +277,27 @@ local function finish(env, raw)
     if row and enabled(ctx) and not ctx:is_composing() then
         local side = 0
         if keys:sub(-1) == " " then
-            local _, peak, _, _, err = snapshot()
+            local now, peak, seq, _, err = snapshot()
+            local press = env.press
+            if press then observe(press, now, peak, seq) end
             if path and not checked_chord then
                 checked_chord = true
                 pcall(function()
                     log.info("Q11 chord: " .. (err or (peak > 0 and "ready" or "idle")))
                 end)
             end
-            if peak and peak > 0 then
-                side = peak
-                env.finished_space = not env.space and row[side + 1] or nil
+            if press and press.side then
+                side = press.side
             else
                 side = keys:find("^[qwertasdfgzxcvb]") and 1 or 2
                 if not row[side + 1] then side = 3 - side end
             end
-        elseif env.space then
+            if press and press.up and row[side + 1] then
+                env.finished_space = press.seq
+                env.tail = {}
+                for i = 1, #keys - 1 do env.tail[keys:byte(i)] = true end
+            end
+        elseif env.press and not env.press.up then
             -- 上一组已由首键松开结算，原生处理器不会重发仍按住的空格。
             local now = snapshot()
             if now and now > 0 then side = now end

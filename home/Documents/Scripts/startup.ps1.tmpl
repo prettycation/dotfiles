@@ -68,7 +68,7 @@ function Start-StartupApp {
     }
 }
 
-{{ if $pwsh }}
+{{ if and $pwsh (eq (lower .chezmoi.hostname) "mashiro") }}
 # Q11 双空格矩阵独立运行，脚本自身保证单实例。
 $q11 = Join-Path $PSScriptRoot 'Q11-Spaces.ps1'
 if (Test-Path -LiteralPath $q11 -PathType Leaf) {
