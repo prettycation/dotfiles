@@ -92,6 +92,23 @@ profile. Many checked-in files are intentionally ignored depending on:
 The file list shown in repository documentation is therefore the source tree, not
 necessarily the exact target tree that will be applied on a given host.
 
+## Pausing configuration deployment
+
+Edit [deprecated.yaml](../home/.chezmoidata/deprecated.yaml) to keep an app's
+files in Git while skipping deployment. Remove the entry to resume deployment.
+
+- Put home-relative target paths in `deprecated.paths.all` or under
+  `windows`, `linux`, or `darwin`. For example, use `.config/yazi`.
+- For Scoop, add the exact `name` or `scoop_app` from
+  [scoop.yaml](../home/.chezmoidata/windows/scoop.yaml) to `deprecated.scoop`.
+  This also works for template-only apps such as SpaceKey.
+- An exact `ignore_path` in `paths.all` or `paths.windows` also skips that
+  Scoop mapping. A trailing `/` or `/**` is optional. Other glob patterns
+  only affect chezmoi's own ignore rules. Keep the mapping in place so
+  chezmoi continues to ignore the linked path.
+
+These settings leave existing files, package installation and login tasks alone.
+
 ## Windows Scoop-managed configuration
 
 For applications installed through the abyss or margin bucket, check the

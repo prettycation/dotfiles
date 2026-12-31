@@ -36,8 +36,20 @@ if ([string]::IsNullOrWhiteSpace($scoopGlobalRoot)) {
 # ----------------------------
 # 2) 读取 mapping
 # ----------------------------
+{{- $disabled := .deprecated.scoop | default (list) }}
+{{- $paths := list }}
+{{- range concat (.deprecated.paths.all | default (list)) (.deprecated.paths.windows | default (list)) }}
+{{-   $paths = append $paths (. | trimSuffix "/**" | trimSuffix "/") }}
+{{- end }}
+{{- $apps := list }}
+{{- range .scoop.apps }}
+{{-   if or (has .name $disabled) (has .scoop_app $disabled) (and (hasKey . "ignore_path") (has .ignore_path $paths)) }}
+{{-     continue }}
+{{-   end }}
+{{-   $apps = append $apps . }}
+{{- end }}
 $appsJson = @'
-{{ .scoop.apps | toJson }}
+{{ $apps | toJson }}
 '@
 $apps = @(ConvertFrom-Json -InputObject $appsJson -AsHashtable)
 $sourceDir = "{{ .chezmoi.sourceDir }}"
