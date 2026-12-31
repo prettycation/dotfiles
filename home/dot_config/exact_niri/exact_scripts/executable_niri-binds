@@ -2,7 +2,7 @@
 
 NIRI_DIR="$HOME/.config/niri/config"
 
-# === 界面尺寸设置 (在这里微调，下方的所有终端会自动应用) ===
+# kitty、foot 和 Alacritty 使用以下尺寸，WezTerm 和 $TERMINAL 沿用各自默认值
 MENU_WIDTH=90
 MENU_HEIGHT=20
 
@@ -52,7 +52,7 @@ elif [[ -n "$TERMINAL" ]]; then
 else
   echo "Error: 未检测到支持的终端模拟器。"
   if command -v fuzzel >/dev/null 2>&1; then
-    # Fuzzel 降级方案也会自动读取顶层变量
+    # Fuzzel 只使用菜单宽度
     echo "$MENU_ITEMS" | fuzzel --dmenu -i -p "󰌌 快捷键: " -w ${MENU_WIDTH} >/dev/null
   fi
 fi

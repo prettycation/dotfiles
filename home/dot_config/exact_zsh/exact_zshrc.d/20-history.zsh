@@ -25,7 +25,7 @@ setopt HIST_IGNORE_SPACE
 # 去掉重复命令的老记录
 setopt HIST_IGNORE_ALL_DUPS
 
-# 添加历史前先删掉旧的重复项
+# 保存历史文件时跳过有更新副本的旧命令
 setopt HIST_SAVE_NO_DUPS
 
 # 展开历史时不立刻执行

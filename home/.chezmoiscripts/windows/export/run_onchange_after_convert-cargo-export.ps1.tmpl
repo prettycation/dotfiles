@@ -3,9 +3,8 @@
   读取 cargo install --list，结合 .chezmoidata/cargo.packages.yaml，
   自动更新 manifests/cargo.packages.json。
 
-  这里把 .cargo.defaults 和 .cargo.packages 直接渲染进脚本内容。
-  因此 cargo.packages.yaml 内容变化时，渲染后的脚本内容也会变化，
-  run_onchange_after 会重新触发。
+  .cargo.defaults 和 .cargo.packages 的渲染结果变化会触发 run_onchange_after。
+  仅改变本机已安装的 Cargo 包不会改变脚本内容。
 */}}
 
 param(

@@ -4,7 +4,7 @@
 # 动态 PATH 设置
 # -----------------------------------------------------------------
 
-# 优先加载 Bob 安装的 Neovim
+# Bob 的 Neovim 路径排在下方用户目录之后、原 PATH 之前
 {{- if lookPath "bob" }}
 export PATH="$HOME/.local/share/bob/nvim-bin:$PATH"
 {{- end }}

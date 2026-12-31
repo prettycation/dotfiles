@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# 5分钟锁屏，10分钟熄屏，20分钟休眠
+# 空闲 10 分钟锁屏，15 分钟熄屏，30 分钟挂起
 exec swayidle -w \
 timeout 600  'hyprlock -c ~/.config/niri/hyprlock.conf &' \
 timeout 900  'niri msg action power-off-monitors' \

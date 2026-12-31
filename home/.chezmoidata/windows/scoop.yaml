@@ -3,11 +3,12 @@ scoop:
     - name: "bat"
       scoop_app: "sharkdp.bat"
       source_base: "dot_config/bat"
-      # Scoop 的 persist 属于应用，默认部署到 $SCOOP/persist/<scoop_app>/<target_base>
-      # abyss bucket 的 link 可指向共享或应用专属目录，具体以已安装记录为准
-      # 单目录 target_base 可留空，单文件需指定
+      # 未设置 current_path 时，用 target_base 匹配 @abgox.abyss.json 中的链接目标后缀。
+      # 安装清单声明了 link 却未匹配到目标时跳过部署，包括 target_base 为空的情况。
+      # 普通 persist 映射以 persist/<scoop_app> 为根，部署到该根目录时可省略 target_base。
+      # source_base 指向单文件时，目标路径须包含文件名。
       target_base: "AppData/Roaming/bat"
-      # 配置位于应用安装目录时，使用 current_path 部署到 apps/<scoop_app>/current
+      # 设置 current_path 会改用 apps/<scoop_app>/current 下的相对路径，空字符串表示 current 本身。
       # current_path: ""
       ignore_path: ".config/bat" # 供 .chezmoiignore 使用，Windows 下忽略 ~/.config/bat，防止与 scoop 自动创建的 junction 冲突
       # 如果不写 includes，默认包含 source_base 目录下的所有文件

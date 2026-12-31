@@ -512,7 +512,9 @@ if [[ -z "$PACKAGE_MANAGER" ]]; then
 fi
 ok "Package manager: $PACKAGE_MANAGER"
 
-# `systemPackages` is the primary key; `packages` is retained for backward compatibility.
+# Prefer systemPackages, then the legacy packages list. If both are empty,
+# take core and extra from required paruGroups in paru manifests, excluding
+# optional packages and those with installMode set to manual or skip.
 system_packages="$(manifest_get_list "$MANIFEST_PATH" "systemPackages")"
 if [[ -z "$system_packages" ]]; then
   system_packages="$(manifest_get_list "$MANIFEST_PATH" "packages")"

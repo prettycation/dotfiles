@@ -14,7 +14,7 @@
 #   4. 智能音频捕获: 剥离PulseAudio乱码，优雅选择系统声音或麦克风。
 #   5. Waybar 同步: 实时显示时长、引擎状态、JSON 极简输出。
 #
-# Usage: shorin-screenrec -h
+# Usage: ~/.config/waybar/scripts/screenrec -h
 # ==============================================================================
 
 set -Eeuo pipefail

@@ -7,17 +7,7 @@ $ErrorActionPreference = "Stop"
 
 Write-Step "Installing VS Code Extensions"
 
-# 说明：
-#   这一步只负责“同步 VS Code 扩展”，不负责安装 VS Code 本体。
-
-# 边界：
-#   - 如果系统里没有 `code` 命令，则直接跳过
-#   - 如果存在 tasks/install-vscode-extensions.ps1，则调用它
-#   - 如果扩展脚本不存在，则给出清晰报错
-
-# 设计原因：
-#   VS Code 是否安装，取决于前面的 Scoop group 选择；
-#   这里只有在 VS Code 已经存在的前提下，才进行扩展同步。
+# 只要 code 命令可用就安装清单中的扩展，VS Code 本体可以由 Scoop 或其他方式安装。
 
 if (-not (Test-CommandExists "code"))
 {

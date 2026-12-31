@@ -3,27 +3,19 @@
 .SYNOPSIS
     Windows developer environment bootstrap entrypoint.
 .DESCRIPTION
-    This is the orchestrator only.
-    It loads the shared module, prepares a bootstrap context, reads manifests,
-    then executes step scripts in order.
+    Install Scoop, Git and PowerShell 7 first. The bootstrap sets XDG paths for
+    the user and current process, configures Scoop, adds buckets, and installs required
+    and selected package groups. If YASB Dev is installed and its configuration
+    directory is missing or empty, it also installs Glazelia.
 
-    Boundary of this script:
-      - prepares environment prerequisites
-      - installs/configures Scoop and selected Scoop groups
-      - configures mise and installs runtimes
-      - optionally installs VS Code extensions
-
-    It does NOT:
-      - auto-create ~/.config/chezmoi/chezmoi.toml
-      - auto-run chezmoi init/apply
-      - auto-sync PowerShell profile
-
-    Those are now manual follow-up steps, especially because they may depend on
-    Bitwarden secrets and user confirmation.
+    You can skip mise, Cargo packages, PowerShell completions and VS Code
+    extensions independently. After bootstrap, initialize chezmoi in a non-admin
+    PowerShell 7 session and review chezmoi diff before applying the dotfiles,
+    including the PowerShell profile.
 .NOTES
-    Run with:
+    Run from the repository root in an elevated PowerShell 7 session.
       Set-ExecutionPolicy Bypass -Scope Process -Force
-      .\scripts\bootstrap.ps1
+      .\scripts\bootstrap\windows\bootstrap.ps1
 #>
 
 param(
@@ -51,8 +43,7 @@ $ErrorActionPreference = "Stop"
 # Load shared helpers used by all steps.
 Import-Module (Join-Path $PSScriptRoot "bootstrap.common.psm1") -Force
 
-# Create a shared context object so step scripts do not need to recompute paths
-# or re-read manifests independently.
+# Share repository paths and loaded manifests across steps.
 $context = New-BootstrapContext `
   -BootstrapRoot $PSScriptRoot `
   -ChezmoiRepo $ChezmoiRepo `
@@ -62,10 +53,10 @@ $context = New-BootstrapContext `
 # Preconditions that should fail fast before any side effects happen.
 Assert-RunningAsAdministrator
 
-# Repo root is used as the source of manifests and step scripts.
+# Manifests are relative to the repo root. Steps are relative to this script.
 $repoRoot = $context.RepoRoot
 
-# Read manifests once and share them across all steps.
+# Load these three manifests even for skipped steps. The VS Code task reads its own.
 $context.WindowsPackages = Get-ManifestJson `
   -RepoRoot $repoRoot `
   -RelativePath "manifests\windows.packages.json"
@@ -78,7 +69,7 @@ $context.CargoPackages = Get-ManifestJson `
   -RepoRoot $repoRoot `
   -RelativePath "manifests\cargo.packages.json"
 
-# New bootstrap only supports the scoopGroups-based manifest structure.
+# The Scoop steps require a scoopGroups field.
 Assert-ManifestHasScoopGroups -WindowsPackages $context.WindowsPackages
 
 # Ordered execution plan.

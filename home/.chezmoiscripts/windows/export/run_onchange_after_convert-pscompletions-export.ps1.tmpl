@@ -2,8 +2,7 @@
 {{/*
   读取 PSCompletions 的 psc list，自动更新 manifests/windows.packages.json。
 
-  psc list 在 PowerShell 中返回的是对象，不是普通文本。
-  读取 .Completion 和 .Alias 属性
+  优先读取对象的 .Completion 和 .Alias 属性，缺少属性时按两列文本解析。
 */}}
 
 param(

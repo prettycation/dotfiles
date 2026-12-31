@@ -10,14 +10,9 @@
 #   ]
 # }
 
-# Notes:
-# - This bootstrap runs under a strict bootstrap flow.
-# - PSCompletions currently reads dynamic properties internally and can fail
-#   under StrictMode with errors such as missing '__need_update_data'.
-# - To avoid leaking bootstrap StrictMode into PSCompletions, all psc calls are
-#   executed in a clean child pwsh -NoProfile process.
-# - PowerShell expandable strings require ${var} when a variable is immediately
-#   followed by a colon, e.g. "${exitCode}: ...".
+# The calling step enables StrictMode. This task disables it and runs each psc
+# command in a fresh pwsh -NoProfile process with StrictMode off. PSCompletions
+# can otherwise fail when it reads a missing dynamic property.
 
 param(
   [string]$Manifest = "",

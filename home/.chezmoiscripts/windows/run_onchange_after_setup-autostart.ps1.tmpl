@@ -6,9 +6,8 @@
 Universal Startup Task Manager - 一个声明式的 Windows 任务计划管理脚本。
 
 .DESCRIPTION
-此脚本通过读取一个简单的 PowerShell 列表 ($Tasks)，自动在 Windows 任务计划程序中
-创建、更新或同步所有指定的开机自启动任务。
-它能够为每个任务独立配置是否需要免UAC的管理员权限，并包含了多项健壮性检查。
+此脚本根据 $Tasks 创建或更新登录时触发的计划任务（/SC ONLOGON）。
+跳过或移除列表中的条目不会禁用或删除已注册的任务。
 
 .NOTES
 Requires: PowerShell with Administrator privileges.
@@ -16,55 +15,33 @@ Requires: PowerShell with Administrator privileges.
 .USAGE
 由 chezmoi apply 自动运行。
 
-此脚本是 run_onchange_after_ 脚本：
-- after: 等 Documents/Scripts 下的普通文件同步完成后再注册任务；
-- onchange: 仅当本脚本内容或下方受控脚本 hash 变化后才重新注册任务。
+首次运行或本脚本的渲染内容变化时，chezmoi 在同步 Documents/Scripts 后注册任务。
+渲染内容包括公共 UAC 模板和下方三个脚本的摘要。
 
-普通非管理员 chezmoi apply 时：
-- 父进程先清空本次主日志；
-- 父进程会生成一个临时 elevated wrapper；
-- 通过 UAC 拉起管理员 PowerShell；
-- 父进程会把 chezmoi 临时脚本复制成 UTF-8 BOM 版本，避免 Windows PowerShell 5.1 解析中文时炸 parser；
-- wrapper 再执行这个 UTF-8 BOM child script；
-- wrapper 捕获 child 的 stdout/stderr 到临时文件；
-- child 退出后，wrapper 再把临时日志合并进主日志；
-- wrapper/child 临时文件会在运行结束后清理。
+普通非管理员 chezmoi apply 时，公共 UAC 模板先生成带 UTF-8 BOM 的脚本副本和
+wrapper，供 Windows PowerShell 5.1 读取。父进程通过 UAC 启动 wrapper，
+由它执行副本并将子进程的 stdout 和 stderr 合并到主日志。
 
 .LOGGING
-日志文件会写入 XDG state 目录：
+公共 UAC 模板只使用当前进程中非空且通过 Path.IsPathRooted 检查的 XDG 路径。
+目标用户目录由 Get-TargetProfilePath 依次检查 TargetProfilePath、USERPROFILE 和 $HOME。
 
-  $XDG_STATE_HOME\chezmoi\logs\setup-autostart.log
+主日志仅保留本次运行记录，默认路径依次为
+  $env:XDG_STATE_HOME\chezmoi\logs\setup-autostart.log
+  <目标用户目录>\.local\state\chezmoi\logs\setup-autostart.log
 
-如果未设置 XDG_STATE_HOME，则回退到：
-
-  $HOME\.local\state\chezmoi\logs\setup-autostart.log
-
-每次脚本运行开始时会先清空上一次的 setup-autostart.log，
-因此该日志只保留最近一次 autostart 同步过程。
-
-临时 wrapper / child 文件会写入 XDG runtime/cache 目录：
-
-  $XDG_RUNTIME_DIR\chezmoi\setup-autostart\
-
-如果未设置 XDG_RUNTIME_DIR，则回退到：
-
-  $XDG_CACHE_HOME\chezmoi\tmp\setup-autostart\
-
-如果未设置 XDG_CACHE_HOME，则最终回退到：
-
-  $HOME\.cache\chezmoi\tmp\setup-autostart\
-
-wrapper / child 临时文件会在本次运行结束后自动清理。
+临时脚本和输出的目录依次为
+  $env:XDG_RUNTIME_DIR\chezmoi\setup-autostart\
+  $env:XDG_CACHE_HOME\chezmoi\tmp\setup-autostart\
+  <目标用户目录>\.cache\chezmoi\tmp\setup-autostart\
+运行结束后会清理本次临时文件。
 #>
 
 # ==================================================================================
 # --- [onchange 触发区：受控脚本内容 hash] ---
 # ==================================================================================
-# 对 .tmpl 文件使用 includeTemplate，而不是 include：
-# - include: 读取模板源文件内容；
-# - includeTemplate: 读取模板渲染后的结果。
-# startup.ps1.tmpl / startup-admin.ps1.tmpl 使用 lookPath，
-# 所以这里必须 hash 渲染结果。
+# sha256sum 的输入分别是 include 读取的普通脚本源码和 includeTemplate 渲染的两个启动脚本。
+# 这样 startup.ps1.tmpl 中 lookPath 的结果改变启动命令时也会触发重新注册。
 
 # Documents/Scripts/NuisanceWindow-manager.ps1 sha256: {{ include "Documents/Scripts/NuisanceWindow-manager.ps1" | sha256sum }}
 # Documents/Scripts/startup-admin.ps1.tmpl rendered sha256: {{ includeTemplate "Documents/Scripts/startup-admin.ps1.tmpl" . | sha256sum }}
@@ -73,7 +50,7 @@ wrapper / child 临时文件会在本次运行结束后自动清理。
 # ==================================================================================
 # --- [配置区域 (Your Configuration Area)] ---
 # ==================================================================================
-# 在这里定义开机自启的任务。
+# 在这里定义登录时运行的任务。
 #
 # 格式 (Format):
 # @{
@@ -81,11 +58,11 @@ wrapper / child 临时文件会在本次运行结束后自动清理。
 #   Script      = "Documents\Scripts 下的 PowerShell 脚本文件名"
 #   Admin       = $true   # 如果需要免UAC的管理员权限
 #               = $false  # 如果只需要普通用户权限
-#   Interactive = $true   # (可选) 是否仅在用户已登录的交互式会话中运行（会加 /IT）
+#   Interactive = $true   # (默认) 仅在用户已登录的交互式会话中运行（加 /IT）
 #               = $false  # 适合纯后台任务
 #   Hidden      = $true   # (可选) 使用 -WindowStyle Hidden
 #   Delay       = "0000:30" # (可选) 登录后延迟多久再启动，格式为 mmmm:ss
-#   Enabled     = $true   # (可选) 设置为 $false 可以暂时禁用这个任务的创建
+#   Enabled     = $true   # (默认) $false 跳过注册，保留现有任务及其启用状态
 # }
 
 $Tasks = @(
@@ -132,8 +109,7 @@ $Tasks = @(
 # ==================================================================================
 
 function Get-CurrentUserName {
-    # 2. 获取当前用户信息 (Get Current User)
-    # 使用 .NET 类，这是最可靠的方法，兼容直接运行和通过 sudo/gsudo 运行的场景。
+    # 返回当前执行身份。提权后该身份可能与计划任务的目标用户不同。
     return [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 }
 
@@ -341,12 +317,7 @@ if (-not (Test-IsAdministrator)) {
     exit 1
 }
 
-# 2. 获取当前用户信息 (Get Current User)
-# 使用 .NET 类，这是最可靠的方法，兼容直接运行和通过 sudo/gsudo 运行的场景。
-#
-# 注意：
-# 如果是通过 UAC wrapper 进入的 elevated child，任务目标用户必须使用父进程传进来的 TargetUser。
-# 否则在某些提权场景下可能会把任务注册给错误的管理员账户。
+# 2. 优先使用父进程传入的 TargetUser，避免将任务注册给提权时使用的其他管理员账户。
 $CurrentUser = if (-not [string]::IsNullOrWhiteSpace($TargetUser)) {
     $TargetUser
 } else {
