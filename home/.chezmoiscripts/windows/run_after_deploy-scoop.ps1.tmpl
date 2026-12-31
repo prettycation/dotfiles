@@ -165,6 +165,43 @@ function Invoke-ChezmoiExecuteTemplate {
     }
 }
 
+function Repair-BtopConfigLink {
+    param([string]$CurrentFile, [string]$PersistFile, [string]$TemplateFile)
+
+    # Scoop 为 btop.conf 建立硬链接。仅检查 persist 的缓存无法发现 current 被替换。
+    $ids = foreach ($path in $CurrentFile, $PersistFile) {
+        $item = Get-Item -LiteralPath $path -Force
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Expected a regular file at '$path'."
+        }
+        $id = & "$env:SystemRoot\System32\fsutil.exe" file queryfileid $path
+        if ($LASTEXITCODE -ne 0 -or ($id -join ' ') -notmatch '\b0x[0-9a-f]{16,32}\b') {
+            throw "Cannot verify file identity at '$path'."
+        }
+        $Matches[0]
+    }
+    if ($ids[0] -eq $ids[1]) { return }
+
+    # 旧映射写入 current。两份配置不同时，只有 current 仍匹配模板才能自动迁移。
+    $current = [IO.File]::ReadAllText($CurrentFile).Replace("`r`n", "`n")
+    if (-not $current.Equals([IO.File]::ReadAllText($PersistFile).Replace("`r`n", "`n"))) {
+        $rendered = Invoke-ChezmoiExecuteTemplate -TemplateContent ([IO.File]::ReadAllText($TemplateFile))
+        if (-not $current.Equals($rendered.Replace("`r`n", "`n"))) {
+            throw "Detached btop.conf copies differ. Reconcile current and persist before deploying."
+        }
+    }
+
+    $tempLink = "$PersistFile.$([guid]::NewGuid())"
+    $backup = "$tempLink.bak"
+    New-Item -ItemType HardLink -Path $tempLink -Target $CurrentFile | Out-Null
+    try {
+        [IO.File]::Replace($tempLink, $PersistFile, $backup)
+    } finally {
+        [IO.File]::Delete($tempLink)
+    }
+    Write-Host "[btop] Restored btop.conf hard link. Previous persist file saved at '$backup'." -ForegroundColor Yellow
+}
+
 # ----------------------------
 # 4) 主循环
 # ----------------------------
@@ -310,6 +347,22 @@ foreach ($app in $apps) {
             Write-Host "  Skipping ${appName}: source '$appSourceRoot' not found." -ForegroundColor DarkGray
         }
         continue
+    }
+
+    if ($scoopApp -eq 'btop' -and -not $hasAppPath) {
+        if (-not [IO.File]::Exists([IO.Path]::Combine($appBase, 'btop.exe'))) { continue }
+        if (-not $manifestPath -or $manifest.persist -notcontains 'btop.conf' -or $manifest.persist -notcontains 'themes') {
+            Write-Warning "[btop] Unexpected persist layout in the installed manifest. Skipping deployment."
+            continue
+        }
+        try {
+            Repair-BtopConfigLink -CurrentFile ([IO.Path]::Combine($appBase, 'btop.conf')) `
+                -PersistFile ([IO.Path]::Combine($targetRoot, 'btop.conf')) `
+                -TemplateFile ([IO.Path]::Combine($appSourceRoot, 'btop.conf.tmpl'))
+        } catch {
+            Write-Warning "[btop] Skipping deployment. $_"
+            continue
+        }
     }
 
     # 判断是目录还是单文件

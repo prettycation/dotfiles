@@ -128,6 +128,25 @@ The [Windows Scoop deployment hook](../home/.chezmoiscripts/windows/run_after_de
 copies the mapped files. Review the scope of the apply before running it.
 A file-only apply excludes the hook and bypasses this deployment workflow.
 
+### btop on Windows
+
+Scoop's `main/btop` links `current/btop.conf` and `current/themes` to
+`persist/btop`. Close btop before applying. The hook checks that the installed
+manifest still declares both entries and deploys them to `persist/btop`.
+
+Before checking the cache, the hook compares the file IDs of the two
+`btop.conf` paths with `fsutil`. If they have become separate files, it
+restores the hard link when the copies agree or the active copy matches the
+rendered template. It saves the previous persist file beside it as
+`btop.conf.<guid>.bak`. After this check, the template controls the linked
+file, including when both copies agreed on a local edit.
+
+If the copies disagree and the active copy differs from the template, the
+hook skips btop even during a forced refresh. Back up both copies, move
+settings you want to keep into `home/dot_config/btop/btop.conf.tmpl` and
+reconcile the two files before applying again. If either file is missing
+or cannot be verified, check the Scoop installation first.
+
 ### Clash Verge Rev
 
 The Clash Verge Rev entry in `scoop.yaml` maps only `profiles/Script.js.tmpl`
