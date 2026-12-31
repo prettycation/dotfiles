@@ -1,3 +1,4 @@
+{{- $pwsh := lookPath "pwsh.exe" -}}
 {{- $windhawk := lookPath "windhawk.exe" -}}
 {{- $yasb := lookPath "yasb.exe" -}}
 {{- $leopardwm := lookPath "leopardwm.exe" -}}
@@ -66,6 +67,14 @@ function Start-StartupApp {
         Start-Sleep -Seconds $DelaySeconds
     }
 }
+
+{{ if $pwsh }}
+# Q11 双空格矩阵独立运行，脚本自身保证单实例。
+$q11 = Join-Path $PSScriptRoot 'Q11-Spaces.ps1'
+if (Test-Path -LiteralPath $q11 -PathType Leaf) {
+    Start-Process -FilePath '{{ $pwsh }}' -ArgumentList @('-NoProfile', '-File', ('"{0}"' -f $q11)) -WindowStyle Hidden
+}
+{{ end }}
 
 {{ if $windhawk }}
 # --- 启动Windhawk ---

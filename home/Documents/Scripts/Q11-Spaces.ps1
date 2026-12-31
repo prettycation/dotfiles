@@ -1,0 +1,122 @@
+# Keychron Q11 ANSI (VIA 11). Run in a dedicated, non-elevated pwsh process.
+# No keyboard hook, key injection, firmware changes or event log.
+param([switch]$Stop)
+$ErrorActionPreference = 'Stop'
+$name = 'Local\Rime.Q11.Spaces.v1'
+if ($Stop) {
+    try { $event = [Threading.EventWaitHandle]::OpenExisting($name) }
+    catch [Threading.WaitHandleCannotBeOpenedException] { return }
+    try { [void]$event.Set() } finally { $event.Dispose() }
+    return
+}
+$created = $false
+$event = [Threading.EventWaitHandle]::new($false, 'ManualReset', $name, [ref]$created)
+if (!$created) { $event.Dispose(); return }
+try {
+    # Follow Weasel's actual user directory even when AppData is redirected.
+    $dir = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Rime\Weasel' -Name RimeUserDir -ErrorAction SilentlyContinue
+    if (!$dir) { $dir = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Rime' }
+    if ($dir -notmatch '^[A-Za-z]:[\\/]' -or !(Test-Path -LiteralPath $dir -PathType Container)) { return }
+    $path = Join-Path $dir 'Rime-Q11-spaces.v1'
+    if ([IO.File]::Exists($path) -and ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+public static class Q11Spaces {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sa,
+                                            uint mode, uint flags, IntPtr template);
+    [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle f, out IntPtr data);
+    [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(IntPtr data);
+    [DllImport("hid.dll")] static extern int HidP_GetCaps(IntPtr data, [Out] ushort[] caps);
+
+    static void Query(FileStream hid, byte[] request, byte[] reply) {
+        using (var timeout = new CancellationTokenSource(700)) {
+            hid.WriteAsync(request, 0, 33, timeout.Token).GetAwaiter().GetResult();
+            int n = hid.ReadAsync(reply, 0, 33, timeout.Token).GetAwaiter().GetResult();
+            if (n != 33 || reply[0] != 0 || reply[1] != request[1] ||
+                (request[1] == 2 && reply[2] != 3))
+                throw new IOException("Unexpected VIA reply");
+        }
+    }
+
+    // One fixed-size snapshot. Keep the overlap briefly after physical release
+    // because Windows may deliver Space-up later than the matrix transition.
+    public sealed class Snapshot {
+        int current, peak, serial, published = -1;
+        long lastWrite, lastHeld, started, lastBoth;
+        public string Update(long ms, int mask, long unix) {
+            if (mask != 0) {
+                if (current == 0) { serial = (serial + 1) % 1000000; peak = 0; started = ms; }
+                lastHeld = ms;
+                if (mask == 3) lastBoth = ms;
+                if (peak == 3 && ms - lastBoth > 80) peak = 0;
+                peak |= mask;
+            } else if (ms - lastHeld > 80) peak = 0;
+            current = mask;
+            // Bit 2 marks a fresh single press during the Q11's second-space transition.
+            int status = (mask == 1 || mask == 2) && ms - started < 40 ? mask + 4 : mask;
+            int value = status * 4 + peak;
+            if (published == value && ms - lastWrite < 500) return null;
+            published = value;
+            lastWrite = ms;
+            return FormattableString.Invariant($"Q1 {unix:D10} {serial:D6} {status}{peak}\n");
+        }
+    }
+
+    public static void Run(string device, string path, WaitHandle stop) {
+        using (var h = CreateFile(device, 0xc0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero)) {
+            IntPtr data;
+            if (h.IsInvalid || !HidD_GetPreparsedData(h, out data)) throw new IOException("No Q11");
+            var caps = new ushort[48];
+            try {
+                if (HidP_GetCaps(data, caps) != 0x110000 || caps[1] != 0xff60 ||
+                    caps[0] != 0x61 || caps[2] != 33 || caps[3] != 33)
+                    throw new IOException("Unexpected HID interface");
+            } finally { HidD_FreePreparsedData(data); }
+            using (var hid = new FileStream(h, FileAccess.ReadWrite, 1, true)) {
+                var request = new byte[33];
+                var reply = new byte[33];
+                request[1] = 1;
+                Query(hid, request, reply);
+                if (reply[2] != 0 || reply[3] != 11) throw new IOException("Expected VIA v11");
+                request[1] = 2;
+                request[2] = 3;
+                var clock = Stopwatch.StartNew();
+                var state = new Snapshot();
+                using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1)) {
+                    File.SetAttributes(path, FileAttributes.Temporary);
+                    try {
+                        while (!stop.WaitOne(0)) {
+                            Query(hid, request, reply);
+                            int mask = ((reply[14] & 64) != 0 ? 1 : 0) | ((reply[26] & 2) != 0 ? 2 : 0);
+                            Array.Clear(reply, 0, reply.Length);
+                            var frame = state.Update(clock.ElapsedMilliseconds, mask, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                            if (frame == null) continue;
+                            var bytes = System.Text.Encoding.ASCII.GetBytes(frame);
+                            output.Position = 0;
+                            output.Write(bytes, 0, bytes.Length);
+                        }
+                    } finally { output.SetLength(0); }
+                }
+            }
+        }
+    }
+}
+'@
+    do {
+        $interfaces = @(& "$env:SystemRoot\System32\pnputil.exe" /enum-interfaces /class '{4D1E55B2-F16F-11CF-88CB-001111000030}' /enabled |
+            ForEach-Object {
+                if ($_ -match '(\\\\\?\\HID#VID_3434&PID_01E0&MI_01#[^ ]+?#\{4d1e55b2-f16f-11cf-88cb-001111000030\})') { $Matches[1] }
+            })
+        if ($interfaces.Count -eq 1) {
+            try { [Q11Spaces]::Run($interfaces[0], $path, $event) }
+            catch { Write-Verbose $_.Exception.Message }
+        }
+    } until ($event.WaitOne(15000))
+} finally { $event.Dispose() }
