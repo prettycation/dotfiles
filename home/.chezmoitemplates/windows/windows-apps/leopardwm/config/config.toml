@@ -14,6 +14,7 @@ mouse_resize = "free"
 
 [behavior]
 focus_new_windows = true
+focus_wrap = true
 track_focus_changes = true
 follow_window_to_workspace = true
 skip_empty_workspaces = true
