@@ -1,6 +1,6 @@
 {{- $windhawk := lookPath "windhawk.exe" -}}
 {{- $yasb := lookPath "yasb.exe" -}}
-{{- $manager := or (lookPath "glazewm.exe") (lookPath "wiri.exe") (lookPath "leopardwm.exe") -}}
+{{- $leopardwm := lookPath "leopardwm.exe" -}}
 
 {{- if eq .chezmoi.os "windows" -}}
 # ==================================================================================
@@ -86,9 +86,9 @@ Start-StartupApp `
     -DelaySeconds 1
 {{ end }}
 
-{{ if $manager }}
-# 保留已运行的管理器，否则读取 Glazelia 选择。自动模式优先恢复上次成功切换的管理器。
-& (Join-Path $PSScriptRoot 'Switch-WindowManager.ps1')
+{{ if $leopardwm }}
+# 登录时固定启动 LeopardWM 及其快捷键。
+& (Join-Path $PSScriptRoot 'Switch-WindowManager.ps1') -Manager LeopardWM
 {{ end }}
 {{- end -}}
 {{/* vim: set ft=ps1.chezmoitmpl: */}}
