@@ -6,6 +6,35 @@
 - Use uv for all Python work and run Python in the current project's `.venv`. Create it with `uv venv --offline --no-python-downloads .venv`. Run scripts in an existing environment with `uv run --offline --no-sync --no-python-downloads --python {{ if eq .chezmoi.os "windows" }}.venv/Scripts/python.exe{{ else }}.venv/bin/python{{ end }} python <script>`.
 - After authorization, add project dependencies with `uv add <package>` or install from the existing lockfile with `uv sync --locked`. If a dependency is missing, follow the same authorization process and avoid falling back to global Python or pip.
 
+{{ if eq .chezmoi.os "windows" -}}
+## Windows Environment Variables
+
+Before diagnosing a missing variable or changing a fallback, compare the Process, User, and Machine scopes. The Codex process may have inherited an older or filtered environment. Check only the relevant names and redact secrets.
+
+```powershell
+foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
+    foreach ($scope in 'Process', 'User', 'Machine') {
+        [pscustomobject]@{
+            Name  = $name
+            Scope = $scope
+            Value = [Environment]::GetEnvironmentVariable($name, $scope)
+        }
+    }
+}
+```
+
+- Process is what the current shell passes to child commands by default. User and Machine are persistent settings for the account and computer. Report which scopes differ.
+- If persistent values appear missing, verify read access to `HKCU:\Environment` and `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` respectively. Treat blocked reads as unknown.
+- If a verified setting is missing from Process, use it for the affected command only. Ask before changing persistent settings.
+
+{{ end -}}
+## Git Commits and Pull Requests
+
+- Follow Conventional Commits for commit subjects and PR titles. Use `type(scope): description` or `type: description` when no scope fits. Follow the repository's conventions for scopes and language.
+- Choose the type by intent. Use `feat` for a feature, `fix` for a bug fix, and `docs`, `refactor`, `test`, or `chore` for other changes as appropriate. Write a concise imperative description in English, e.g. `fix(chezmoi): resolve the Scoop root from the user environment`.
+- Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer explaining the impact. Check the final subject and PR title before publishing.
+- Never enable auto-merge or queue a PR for automatic merging. Merge only with the user's explicit authorization for that specific PR. Use squash merge exclusively. If squash merge is unavailable, leave the PR open and report the blocker.
+
 ## Local Tools
 
 {{ if eq .chezmoi.os "windows" -}}
@@ -16,3 +45,4 @@
 - **Find files**. Use `rg` to search repository contents. Start filename searches in likely directories with `fd` when available.
 {{ end -}}
 - **Inspect Git changes**. Use `rtk git status` and `rtk git diff --stat` for a summary when RTK is installed. Use native Git for line-by-line review or machine-readable output.
+
