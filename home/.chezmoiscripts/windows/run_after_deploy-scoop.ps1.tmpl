@@ -168,7 +168,7 @@ function Invoke-ChezmoiExecuteTemplate {
 function Repair-BtopConfigLink {
     param([string]$CurrentFile, [string]$PersistFile, [string]$TemplateFile)
 
-    # Scoop 为 btop.conf 建立硬链接。仅检查 persist 的缓存无法发现 current 被替换。
+    # Scoop hard-links btop.conf. Checking only the persist cache misses replacements in current.
     $ids = foreach ($path in $CurrentFile, $PersistFile) {
         $item = Get-Item -LiteralPath $path -Force
         if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -182,7 +182,7 @@ function Repair-BtopConfigLink {
     }
     if ($ids[0] -eq $ids[1]) { return }
 
-    # 旧映射写入 current。两份配置不同时，只有 current 仍匹配模板才能自动迁移。
+    # The old mapping wrote to current. If the copies differ, migrate only if the active file matches the template.
     $current = [IO.File]::ReadAllText($CurrentFile).Replace("`r`n", "`n")
     if (-not $current.Equals([IO.File]::ReadAllText($PersistFile).Replace("`r`n", "`n"))) {
         $rendered = Invoke-ChezmoiExecuteTemplate -TemplateContent ([IO.File]::ReadAllText($TemplateFile))
