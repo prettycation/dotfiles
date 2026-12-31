@@ -161,11 +161,17 @@ local function enabled(ctx)
         and not ctx:get_option("s2tw")
 end
 
--- 只用同一次按压的矩阵帧更新侧别。松键后的 00 不能抹掉已确认的侧别。
+-- 一次按压可以跨多组。后续组从字母按下时的实际侧别开始，不能复用
+-- 上一组的双空格峰值。组内一旦确认双侧，就保留到本组结算。
 local function observe(press, now, peak, seq)
     if not seq or peak == 0 or (press.seq and press.seq ~= seq) then return end
-    if now ~= 0 or seq ~= press.idle then
-        press.seq, press.side = seq, peak
+    if now == 0 and seq == press.idle then return end
+    if press.used and not press.side and (not press.held or now == 0) then return end
+    press.seq = seq
+    if now == 3 or (peak == 3 and not press.used_overlap) then
+        press.side = 3
+    elseif not press.side then
+        press.side = now ~= 0 and now or peak
     end
 end
 
@@ -234,6 +240,17 @@ local function space_event(key, env)
                 detach(env)
             end
         end
+        -- 原生并击器不会为下一组重发一直按住的空格。先补完上一组的
+        -- 松键，再记下本组侧别，之后即使空格先松也不会丢失。
+        if not up and not env.tail and press and (not press.up or press.remaining) then
+            now, peak, seq = snapshot()
+            if seq and (now == 0 or seq ~= press.seq) then press.remaining = nil end
+            -- 缺帧时允许在本组松键时补读，但只接受同一次按压的实时状态。
+            if press.used and not press.side then
+                press.held = press.seq and (not seq or (seq == press.seq and now ~= 0))
+            end
+            observe(press, now, peak, seq)
+        end
         return 2
     end
     if not up then
@@ -245,7 +262,9 @@ local function space_event(key, env)
             observe(press, now, peak, seq)
             if press.bounce then return 1 end
         else
-            press = { idle = now == 0 and seq or nil, repeated_tap = repeated_tap }
+            local used_overlap = press and press.seq == seq and press.used_overlap
+            press = { idle = now == 0 and seq or nil, repeated_tap = repeated_tap,
+                used_overlap = used_overlap }
             observe(press, now, peak, seq)
             env.press = press
         end
@@ -265,7 +284,12 @@ local function space_event(key, env)
             end
             return 1
         end
+        -- 两个物理空格共用同一个键码。收到松键时，另一侧可能仍按着。
+        press.remaining = seq and seq == press.seq and now ~= 0
+            and (press.side == 3 or press.used_overlap)
         press.up = true
+    elseif press then
+        press.remaining = nil
     end
     return 2
 end
@@ -274,21 +298,26 @@ local function finish(env, raw)
     local ctx = env.engine.context
     local keys = raw:gsub("[ACXZ]", punct)
     local row = slots[keys:gsub(" $", "")]
+    local press, side = env.press, 0
+    local space = keys:sub(-1) == " "
+    if space or (press and press.held) then
+        local now, peak, seq, _, err = snapshot()
+        if press then
+            observe(press, now, peak, seq)
+            side = press.side or 0
+            if side == 3 then press.used_overlap = true end
+            press.used, press.side, press.held = true, nil, nil
+        end
+        if path and not checked_chord then
+            checked_chord = true
+            pcall(function()
+                log.info("Q11 chord: " .. (err or (peak > 0 and "ready" or "idle")))
+            end)
+        end
+    end
     if row and enabled(ctx) and not ctx:is_composing() then
-        local side = 0
-        if keys:sub(-1) == " " then
-            local now, peak, seq, _, err = snapshot()
-            local press = env.press
-            if press then observe(press, now, peak, seq) end
-            if path and not checked_chord then
-                checked_chord = true
-                pcall(function()
-                    log.info("Q11 chord: " .. (err or (peak > 0 and "ready" or "idle")))
-                end)
-            end
-            if press and press.side then
-                side = press.side
-            else
+        if space then
+            if side == 0 then
                 side = keys:find("^[qwertasdfgzxcvb]") and 1 or 2
                 if not row[side + 1] then side = 3 - side end
             end
@@ -297,10 +326,6 @@ local function finish(env, raw)
                 env.tail = {}
                 for i = 1, #keys - 1 do env.tail[keys:byte(i)] = true end
             end
-        elseif env.press and not env.press.up then
-            -- 上一组已由首键松开结算，原生处理器不会重发仍按住的空格。
-            local now = snapshot()
-            if now and now > 0 then side = now end
         end
         if row[side + 1] then
             env.engine:commit_text(row[side + 1])

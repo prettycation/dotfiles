@@ -45,25 +45,26 @@ public static class Q11Spaces {
         }
     }
 
-    // One fixed-size snapshot. Keep the overlap briefly after physical release
-    // because Windows may deliver Space-up later than the matrix transition.
+    // Keep a confirmed overlap for the press, then briefly after both bars
+    // are up because Windows may deliver Space-up after the matrix transition.
     public sealed class Snapshot {
-        int current, peak, serial, published = -1;
-        long lastWrite, lastHeld, started, lastBoth, released;
+        int current, peak, releasedMask, serial, published = -1;
+        long lastWrite, started, released;
         public string Update(long ms, int mask, long unix) {
             // A direct left/right swap missed a release, not an overlap.
             // The same switch can bounce back for a few ms while a letter is
             // still down. Only debounce that side, never a swap or a second bar.
-            if (mask == 0 && current != 0) released = ms;
+            if (mask == 0 && current != 0) {
+                released = ms;
+                releasedMask = current;
+            }
             bool rebound = current == 0 && (mask == 1 || mask == 2) &&
-                           mask == peak && ms - released <= 12;
+                           mask == releasedMask && ms - released <= 12;
             bool newPress = mask != 0 && (current & mask) == 0 && !rebound;
             if (mask != 0) {
                 if (newPress) { serial = (serial + 1) % 1000000; started = ms; }
-                lastHeld = ms;
-                if (mask == 3) lastBoth = ms;
-                if (newPress || peak != 3 || ms - lastBoth > 80) peak = mask;
-            } else if (ms - lastHeld > 80) peak = 0;
+                if (newPress || mask == 3) peak = mask;
+            } else if (ms - released > 80) peak = 0;
             current = mask;
             // Bit 2 marks a fresh single press during the Q11's second-space transition.
             int status = (mask == 1 || mask == 2) && ms - started < 40 ? mask + 4 : mask;
