@@ -41,6 +41,7 @@ $scoopSettings = [ordered]@{
   "abgox-abyss-app-uninstall-action" = "1"
   "ignore_running_processes"        = $true
   "show_manifest"                   = $true
+  "update_nightly"                  = $true
 }
 
 foreach ($setting in $scoopSettings.GetEnumerator())
