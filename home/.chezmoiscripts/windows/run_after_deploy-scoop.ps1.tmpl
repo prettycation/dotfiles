@@ -82,6 +82,7 @@ if (([System.IO.File]::Exists($statePath)) -and (-not $forceRefresh)) {
 }
 
 # 全局统计
+$stateDirty = $forceRefresh
 $totalScanned = 0
 $totalUpdated = 0
 $totalSkipped = 0
@@ -416,6 +417,15 @@ foreach ($app in $apps) {
         # ----------------------------------------------------
         # 签名快筛 (Fast Skip)
         # ----------------------------------------------------
+        # 只对声明依赖的模板计算源文件摘要。
+        $inputHashes = $null
+        if ($isTmpl -and $app['template_dependencies']) {
+            $inputs = @($file.FullName) + @(foreach ($dependency in $app['template_dependencies']) {
+                [System.IO.Path]::Combine($sourceDir, $dependency)
+            })
+            $inputHashes = (Get-FileHash -LiteralPath $inputs -Algorithm SHA256).Hash -join ','
+        }
+
         $fastSkip = $false
         if (-not $forceRefresh -and $cached -and $tgtFileInfo.Exists) {
             $expectedMode = if ($isTmpl) { "tmpl" } else { "copy" }
@@ -423,6 +433,7 @@ foreach ($app in $apps) {
                 $cached['targetPath'] -eq $targetFile -and
                 $cached['mode'] -eq $expectedMode -and
                 $cached['encoding'] -eq $targetEncodingKey -and
+                $cached['inputHashes'] -eq $inputHashes -and
                 $cached['srcLen'] -eq $srcLen -and
                 $cached['srcTicks'] -eq $srcTicks -and
                 $cached['tgtLen'] -eq $tgtLen -and
@@ -454,7 +465,7 @@ foreach ($app in $apps) {
 
             if ($tgtFileInfo.Exists -and -not $forceRefresh) {
                 $existingContent = [System.IO.File]::ReadAllText($targetFile, $targetEncoding)
-                if ($existingContent -eq $renderedContent) {
+                if ([string]::Equals($existingContent, $renderedContent, [System.StringComparison]::Ordinal)) {
                     $preamble = $targetEncoding.GetPreamble()
                     $hasExpectedPreamble = $preamble.Length -eq 0
                     if ($preamble.Length -gt 0 -and $tgtFileInfo.Length -ge $preamble.Length) {
@@ -517,6 +528,9 @@ foreach ($app in $apps) {
             tgtLen   = $finalTgtItem.Length
             tgtTicks = $finalTgtItem.LastWriteTimeUtc.Ticks
         }
+        if ($inputHashes) { $state['entries'][$entryKey]['inputHashes'] = $inputHashes }
+        # 渲染结果相同也要记住新的源文件和依赖，避免下次重复解锁。
+        $stateDirty = $true
     }
 
     if ($verboseDeploy) {
@@ -533,7 +547,7 @@ foreach ($app in $apps) {
 # ----------------------------
 # 5) 写回缓存 state
 # ----------------------------
-if ($totalUpdated -gt 0 -or $forceRefresh) {
+if ($stateDirty) {
     $stateJson = ConvertTo-Json -InputObject $state -Depth 8
     [System.IO.File]::WriteAllText($statePath, $stateJson, $utf8NoBomEncoding)
 }

@@ -143,3 +143,5 @@ scoop:
       target_base: "AppData/Roaming/io.github.clash-verge-rev.clash-verge-rev"
       includes:
         - "profiles/Script.js.tmpl"
+      template_dependencies: # 相对于 chezmoi 源目录，变更时重新渲染
+        - ".chezmoitemplates/private-rules.json.tmpl"
