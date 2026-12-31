@@ -155,22 +155,21 @@ in `template_dependencies` so a change invalidates the cached render.
 
 ### btop on Windows
 
-Scoop's `main/btop` links `current/btop.conf` and `current/themes` to
-`persist/btop`. Close btop before applying. The hook checks that the installed
-manifest still declares both entries and deploys them to `persist/btop`.
+Scoop links `btop.conf` and `themes` to `persist/btop`. Before the first
+apply on an existing installation, close btop. From the Scoop root that
+contains both `apps` and `persist`, compare the two file IDs.
 
-Before checking the cache, the hook compares the file IDs of the two
-`btop.conf` paths with `fsutil`. If they have become separate files, it
-restores the hard link when the copies agree or the active copy matches the
-rendered template. It saves the previous persist file beside it as
-`btop.conf.<guid>.bak`. After this check, the template controls the linked
-file, including when both copies agreed on a local edit.
+```powershell
+fsutil file queryfileid .\apps\btop\current\btop.conf
+fsutil file queryfileid .\persist\btop\btop.conf
+```
 
-If the copies disagree and the active copy differs from the template, the
-hook skips btop even during a forced refresh. Back up both copies, move
-settings you want to keep into `home/dot_config/btop/btop.conf.tmpl` and
-reconcile the two files before applying again. If either file is missing
-or cannot be verified, check the Scoop installation first.
+If the IDs differ, btop reads a separate file and the hook updates only
+the persistent copy. Back up both files outside Scoop and transfer any
+settings you want to keep to `home/dot_config/btop/btop.conf.tmpl`. Run
+`scoop reset btop` to restore the hard link from the persistent copy.
+Global installations require administrator rights for this step. Verify
+that the IDs match before applying.
 
 ### Clash Verge Rev
 
