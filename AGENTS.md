@@ -23,6 +23,7 @@ When changing a dotfile, check where it applies and how it is deployed. Read the
 
 ## Verify changes
 
+- After changing configuration or scripts, review the relevant documentation for outdated paths, defaults, behavior, and instructions. Update any outdated content in the same PR as the change.
 - Check `chezmoi source-path` against the checkout before previewing or deploying. For `exact_` directories, review target-only files that an apply would remove.
 - Preview the affected targets or render the relevant hook first. A file-only apply skips deployment hooks. Before a full apply, check which startup, cleanup, installation, and export scripts would run.
 - `run_onchange` compares the rendered script hash. Even a shell or PowerShell comment can trigger a rerun. For template-only notes, use `{{/* ... */}}` and check that the rendered bytes stay the same.
