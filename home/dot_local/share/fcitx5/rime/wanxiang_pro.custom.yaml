@@ -11,12 +11,33 @@ patch:
   __patch:
     - 并击基础
 
-  "engine/processors/@before 3": chord_composer
+  "engine/processors/@before 4": chord_composer
 
+  # 先接收内部标记，避免单手键序列触发其他按键处理器。
+  # 单手组合先交给一简。双手组合及独立空格仍由原生并击处理。
+  "engine/processors/@before 1": lua_processor@*kmm_yijian
+  switches/+:
+    - name: kmm_yijian
+      reset: 1
+      states: [原并击, 空明一简]
+  chord_composer/prompt_format:
+    - 'xform|^@(.+)@$|$1|'
+  chord_composer/output_format:
+    - 'xform|^@(.+)@$|{Control+Alt+Shift+F30}$1{Control+Alt+Shift+F31}|'
+
+  # 一简关闭、繁体或组词时复用下方同一套规则。
+  kmm/original:
+    __patch:
+      - 并击预处理
+      - 并击字母
+      - 并击大写
+      - 并击符号
+      - 并击清理
   # 把并击的 algebra 规则按模块拼起来
   chord_composer/algebra:
     __patch:
       - 并击预处理
+      - 空明单手
       - 并击字母
       - 并击大写
       - 并击符号
@@ -185,6 +206,7 @@ patch:
   wanxiang_english/english_spacing: "off"
 
   key_binder/bindings/+: # 追加
+    - { accept: Control+Shift+F8, toggle: kmm_yijian, when: always }
     # 翻页键设置
     - { accept: minus, send: Page_Up, when: paging }
     - { accept: equal, send: Page_Down, when: has_menu }
@@ -289,6 +311,10 @@ patch:
     # 注意这里的 A C X Z 已经分别代表 ; , . /
     - xform/([yuiophjklAnmCXZ]+)/<$1>/
 
+空明单手:
+  __append:
+    - 'xform|^<([a-zACXZ]{1,3})>( ?)$|@$1$2@|'
+
 # 并击字母：普通小写输出
 并击字母:
   __append:
@@ -352,12 +378,12 @@ patch:
     - xform=(<qf>|<jp>)=P= # q+f 或 j+p -> P
 
     # 中排大写：A S D F G H J K L
-    - xform=(<av>|<mA>)=H= # a+v 或 ;+m -> A
+    - xform=(<av>|<mA>)=H= # a+v 或 m+; -> H
     - xform=(<sv>|<nl>)=S= # s+v 或 l+n -> S
     - xform=(<dv>|<mk>)=D= # d+v 或 k+m -> D
     - xform=(<sg>|<hl>)=F= # s+g 或 l+h -> F
     - xform=(<dg>|<hk>)=G= # d+g 或 k+h -> G
-    - xform=(<ar>|<uA>)=A= # a+r 或 u+; -> H
+    - xform=(<ar>|<uA>)=A= # a+r 或 u+; -> A
     - xform=(<xf>|<jX>)=J= # x+f 或 j+. -> J
     - xform=(<dr>|<uk>)=K= # d+r 或 u+k -> K
     - xform=(<sr>|<ul>)=L= # s+r 或 u+l -> L
