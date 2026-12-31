@@ -24,7 +24,6 @@ scoop:
     - name: "btop"
       scoop_app: "btop"
       source_base: "dot_config/btop"
-      current_path: ""
       ignore_path: ".config/btop"
 
     - name: "Codex"

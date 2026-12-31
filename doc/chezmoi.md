@@ -153,6 +153,24 @@ empty or relative, the cache path can resolve inside the working directory.
 For a shared template used by a mapped file, list its source-relative path
 in `template_dependencies` so a change invalidates the cached render.
 
+### btop on Windows
+
+Scoop links `btop.conf` and `themes` to `persist/btop`. Before the first
+apply on an existing installation, close btop. From the Scoop root that
+contains both `apps` and `persist`, compare the two file IDs.
+
+```powershell
+fsutil file queryfileid .\apps\btop\current\btop.conf
+fsutil file queryfileid .\persist\btop\btop.conf
+```
+
+If the IDs differ, btop reads a separate file and the hook updates only
+the persistent copy. Back up both files outside Scoop and transfer any
+settings you want to keep to `home/dot_config/btop/btop.conf.tmpl`. Run
+`scoop reset btop` to restore the hard link from the persistent copy.
+Global installations require administrator rights for this step. Verify
+that the IDs match before applying.
+
 ### Clash Verge Rev
 
 The Clash Verge Rev entry in `scoop.yaml` maps only `profiles/Script.js.tmpl`
