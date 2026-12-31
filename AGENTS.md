@@ -27,3 +27,4 @@ When changing a dotfile, check where it applies and how it is deployed. Read the
 - Check `chezmoi source-path` against the checkout before previewing or deploying. For `exact_` directories, review target-only files that an apply would remove.
 - Preview the affected targets or render the relevant hook first. A file-only apply skips deployment hooks. Before a full apply, check which startup, cleanup, installation, and export scripts would run.
 - Keep one-off validation scripts in the Codex temporary directory outside the repository. Add persistent tests or CI checks only when requested.
+
