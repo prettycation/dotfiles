@@ -11,6 +11,19 @@ Use the guide for the task at hand. The chezmoi source root is `home/`.
 | Work on Linux or POSIX setup | [Linux and POSIX setup](doc/linux-posix.md) |
 | Diagnose setup or deployment failures | [Troubleshooting](doc/troubleshooting.md) |
 
-For Windows apps installed through abyss or margin, check the installed Scoop link record and [deployment mapping](home/.chezmoidata/windows/scoop.yaml) before applying changes. Route linked configuration through the Scoop deployment hook. Keep package grouping in `scoop.packages.yaml`.
+## Trace the source and deployment path
+
+- For Codex rules, edit [the global template](home/dot_codex/AGENTS.md.tmpl) for user-wide behavior and this file for repository-specific guidance.
+- For Windows app settings, check [scoop.yaml](home/.chezmoidata/windows/scoop.yaml) even when the app has no directory under `dot_config`. Follow `source_base` and `includes`. Apps such as Wiri use files under `home/.chezmoitemplates/windows/windows-apps/`. For abyss or margin apps, verify the installed link record and use the [Scoop deployment hook](home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl). Keep `ignore_path` for linked targets even when deployment is paused in [deprecated.yaml](home/.chezmoidata/deprecated.yaml).
+- When changing a shared template, trace its callers. Check `template_dependencies` for cached Scoop renders and the rendered inputs of any `run_onchange` hooks. Verify that changing the fragment alone triggers the intended refresh.
+- For Windows login behavior, check both [startup scripts](home/Documents/Scripts/) and [task registration](home/.chezmoiscripts/windows/run_onchange_after_setup-autostart.ps1.tmpl). For WezTerm changes, check the [upstream sync workflow](.github/workflows/sync-wezterm-config.yml) before moving files or editing sync metadata.
+- For package groups, edit [Scoop data](home/.chezmoidata/windows/scoop.packages.yaml) or [Paru data](home/.chezmoidata/linux/paru.packages.yaml). Trace the relevant export hook and bootstrap consumer. Check the existing manifest diff before regenerating and preserve unrelated changes. The Arch exporter also reads the local package inventory.
 
 When changing a dotfile, check where it applies and how it is deployed. Read the app's existing templates and `home/.chezmoiignore.tmpl` before deciding its scope. Use a `.tmpl` with `.chezmoi.os` or existing profile data when commands, paths, or content differ by host. Keep shared content in one source and verify the rendered output and target selection for each affected platform.
+
+## Verify changes
+
+- Check `chezmoi source-path` against the checkout before previewing or deploying. For `exact_` directories, review target-only files that an apply would remove.
+- Preview the affected targets or render the relevant hook first. A file-only apply skips deployment hooks. Before a full apply, check which startup, cleanup, installation, and export scripts would run.
+- Keep one-off validation scripts in the Codex temporary directory outside the repository. Add persistent tests or CI checks only when requested.
+
