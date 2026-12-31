@@ -28,6 +28,12 @@ foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
 - If a verified setting is missing from Process, use it for the affected command only. Ask before changing persistent settings.
 
 {{ end -}}
+## Git Commits and Pull Requests
+
+- Follow Conventional Commits for commit subjects and PR titles. Use `type(scope): description` or `type: description` when no scope fits. Follow the repository's conventions for scopes and language.
+- Choose the type by intent. Use `feat` for a feature, `fix` for a bug fix, and `docs`, `refactor`, `test`, or `chore` for other changes as appropriate. Write a concise imperative description in English, e.g. `fix(chezmoi): resolve the Scoop root from the user environment`.
+- Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer explaining the impact. Check the final subject and PR title before publishing.
+
 ## Local Tools
 
 {{ if eq .chezmoi.os "windows" -}}
