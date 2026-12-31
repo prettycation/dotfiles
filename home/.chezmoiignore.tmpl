@@ -85,7 +85,7 @@ Documents/**
 {{ end }}
 
 # Keep the existing Mihomo file when private rules are unavailable.
-{{- if not (and .personal (env "BW_SESSION")) }}
+{{- if not (and (get . "personal") (trim (env "BW_SESSION"))) }}
 .config/mihomo/config.yaml
 {{- end }}
 

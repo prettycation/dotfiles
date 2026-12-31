@@ -1,29 +1,9 @@
-{{- if not (and .personal (env "BW_SESSION")) }}{{ fail "Private Mihomo rules unavailable" }}{{ end -}}
-{{- $item := bitwarden "item" "clash-verge-private-rules" -}}
-{{- if or (ne $item.name "clash-verge-private-rules") (ne (int $item.type) 2) (get $item "organizationId") (get $item "deletedDate") -}}
-  {{- fail "Invalid private rules note" -}}
-{{- end -}}
-{{- $rules := $item.notes | mustFromJson -}}
+{{- $rules := includeTemplate "private-rules.json.tmpl" . | mustFromJson -}}
 {{- $group := $rules.proxyGroup -}}
-{{- if or (not (kindIs "string" $group)) (not (trim $group)) (regexMatch "[,[:cntrl:]]" $group) -}}
-  {{- fail "Invalid private proxy group" -}}
-{{- end -}}
-{{- range $values := list $rules.blockKeywords $rules.excludeKeywords $rules.directDomains $rules.proxyDomains -}}
-  {{- if not (kindIs "slice" $values) }}{{ fail "Invalid private rule list" }}{{ end -}}
-  {{- range $value := $values -}}
-    {{- if or (not (kindIs "string" $value)) (not (trim $value)) (regexMatch "[,[:cntrl:]]" $value) -}}
-      {{- fail "Invalid private rule value" -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
 {{- $block := list -}}
 {{- range $rules.blockKeywords }}{{ $block = append $block (regexQuoteMeta .) }}{{ end -}}
 {{- $exclude := list -}}
 {{- range $rules.excludeKeywords }}{{ $exclude = append $exclude (regexQuoteMeta .) }}{{ end -}}
-{{- /* Preserve this profile's original subsets. Keep the note's list order stable. */ -}}
-{{- if or (lt (len $block) 8) (lt (len $exclude) 8) (lt (len $rules.directDomains) 2) (lt (len $rules.proxyDomains) 2) -}}
-  {{- fail "Incomplete private rules" -}}
-{{- end -}}
 # --- 1. 基础设置 ---
 port: 7890
 socks-port: 7891
@@ -34,9 +14,9 @@ log-level: info
 ipv6: false
 external-controller: 127.0.0.1:9090 # API 端口
 {{- if .mihomo_secret }}
-secret: {{ .mihomo_secret }}
+secret: {{ .mihomo_secret | mustToJson }}
 {{- else}}
-secret: {{ (bitwarden "item" "mihomo-secret").login.password }} # API 密钥 (留空则无)
+secret: {{ (bitwarden "item" "mihomo-secret").login.password | mustToJson }} # API 密钥 (留空则无)
 {{- end}}
 
 # --- 2. DNS 配置 (Fake-IP) ---
@@ -65,10 +45,11 @@ proxy-providers:
   Airport:
     type: http
     {{- if .airport_sub }}
-    url: {{ .airport_sub }}
+    url: {{ .airport_sub | mustToJson }}
     {{- else }}
-    url: {{ (bitwarden "item" "airport-sub").login.password}}
+    url: {{ (bitwarden "item" "airport-sub").login.password | mustToJson }}
     {{- end }}
+    exclude-filter: {{ printf "(?i)%s" (join "|" $block) | mustToJson }}
     interval: 3600
     path: ./airport.yaml
     health-check:
@@ -97,8 +78,6 @@ proxy-groups:
     interval: 300
     use:
       - Airport # 使用上面定义的 Airport 提供商
-    # 过滤掉不想用的节点
-    filter: {{ printf "(?i)^(?!.*(%s|剩余|%s|%s|%s)).*" (index $block 5) (index $block 1) (index $block 3) (index $block 7) | mustToJson }}
 
   # 4.3 地区分组 (利用正则筛选)
   - name: 🇭🇰 香港
@@ -135,7 +114,7 @@ proxy-groups:
     tolerance: 50
     use:
       - Airport
-    filter: {{ printf "(?i)%s|%s|%s|%s" (index $exclude 0) (index $exclude 1) (index $exclude 2) (index $exclude 3) | mustToJson }}
+    filter: "(?i)JP|Japan|日本|Tokyo"
 
   - name: 🇺🇸 美国
     type: url-test
@@ -165,8 +144,7 @@ proxy-groups:
     interval: 300
     use:
       - Airport
-    # 仅排除该分组原有的节点关键词
-    filter: {{ printf "(?i)^(?!.*(%s|%s|%s|%s|%s)).*" (index $exclude 0) (index $exclude 1) (index $exclude 2) (index $exclude 6) (index $exclude 7) | mustToJson }}
+    exclude-filter: {{ printf "(?i)%s" (join "|" $exclude) | mustToJson }}
 
   - name: 🐟 漏网之鱼
     type: select
@@ -263,18 +241,24 @@ rule-providers:
 
 # --- 6. 规则链 (Rules) ---
 rules:
+  {{- range $rules.blockedDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,REJECT" . | mustToJson }}
+  {{- end }}
+
   # 6.1 自定义直连 (ZeroTier 等)
   - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
-  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" (index $rules.directDomains 0) | mustToJson }}
-  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" (index $rules.directDomains 1) | mustToJson }}
+  {{- range $rules.directDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,DIRECT" . | mustToJson }}
+  {{- end }}
 
   # 6.2 微软/Bing (强制代理)
   - DOMAIN-SUFFIX,bing.com,Ⓜ️ 微软服务
   - DOMAIN-SUFFIX,openai.com,Ⓜ️ 微软服务
 
   # 私人代理规则
-  - {{ printf "DOMAIN-SUFFIX,%s,%s" (index $rules.proxyDomains 0) $group | mustToJson }}
-  - {{ printf "DOMAIN-SUFFIX,%s,%s" (index $rules.proxyDomains 1) $group | mustToJson }}
+  {{- range $rules.proxyDomains }}
+  - {{ printf "DOMAIN-SUFFIX,%s,%s" . $group | mustToJson }}
+  {{- end }}
 
   # 6.4 基础规则集 (白名单模式)
   - RULE-SET,applications,DIRECT

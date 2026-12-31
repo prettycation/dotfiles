@@ -16,40 +16,7 @@ function main(config) {
     regex: new RegExp("(?:^|[^a-z])(?:" + codes + ")(?:$|[^a-z])|" + aliases.source, "i")
   });
 
-  {{- if not (and (get . "personal") (trim (env "BW_SESSION"))) }}
-    {{- fail "Clash Verge requires a personal profile and an unlocked Bitwarden session" }}
-  {{- end }}
-
-  {{- $item := bitwarden "item" "clash-verge-private-rules" }}
-  {{- if or (ne $item.name "clash-verge-private-rules") (ne (int $item.type) 2) (get $item "organizationId") (get $item "deletedDate") }}
-    {{- fail "Invalid Clash Verge secure note" }}
-  {{- end }}
-  {{- $rules := $item.notes | mustFromJson }}
-  {{- if or (not (kindIs "map" $rules)) (ne (len $rules) 6) }}{{ fail "Expected six Clash Verge fields" }}{{ end }}
-  {{- $group := get $rules "proxyGroup" }}
-  {{- $reserved := list
-    "DIRECT" "REJECT" "REJECT-DROP" "PASS" "GLOBAL" "COMPATIBLE" "DNS" "DNS-PROXY"
-    "🔰 节点选择" "♻️ 故障转移" "🎯 全球直连" "🛑 全局拦截" "🐟 漏网之鱼"
-    "🤖 ATLASSIAN 服务" "Ⓜ️ 微软服务" "🍎 苹果服务" "💬 电报消息" "🎥 国外媒体"
-    "HK 香港" "TW 台湾" "SG 新加坡" "JP 日本" "US 美国" "KR 韩国" "MY 马来西亚"
-    "IN 印度" "UK 英国" "PH 菲律宾" "TH 泰国" "VN 越南" "TR 土耳其" "AR 阿根廷" }}
-  {{- if or (not (kindIs "string" $group)) (not $group) (ne $group (trim $group)) (has (upper $group) $reserved) (regexMatch "[,\\p{Cc}]" $group) }}
-    {{- fail "Invalid or reserved Clash Verge group" }}
-  {{- end }}
-  {{- $domain := "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$" }}
-  {{- range $key := list "blockKeywords" "excludeKeywords" "blockedDomains" "directDomains" "proxyDomains" }}
-    {{- $values := get $rules $key }}
-    {{- if or (not (kindIs "slice" $values)) (not $values) }}{{ fail "Expected a nonempty Clash Verge rule list" }}{{ end }}
-    {{- range $values }}
-      {{- if or (not (kindIs "string" .)) (not (trim .)) (regexMatch "\\p{Cc}" .) }}
-        {{- fail "Invalid Clash Verge rule" }}
-      {{- end }}
-      {{- if and (hasSuffix "Domains" $key) (or (gt (len .) 253) (not (regexMatch $domain .))) }}
-        {{- fail "Invalid Clash Verge domain suffix" }}
-      {{- end }}
-    {{- end }}
-  {{- end }}
-  const privateRules = {{ $rules | mustToJson }};
+  const privateRules = {{ includeTemplate "private-rules.json.tmpl" . }};
 
   const UserConfig = {
     customDirectIPs: [
