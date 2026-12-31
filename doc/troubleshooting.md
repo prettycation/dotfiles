@@ -36,10 +36,11 @@ Personal secrets are loaded only when the machine is classified as personal by
 
 ## Cargo packages were skipped
 
-The Cargo step is skipped if `-SkipCargo` is passed, if the Cargo package
-manifest is missing, or if no applicable Cargo packages are selected. Ensure
-Rust/Cargo tooling is available through the selected runtime/package groups, then
-rerun without `-SkipCargo`.
+The bootstrap reads `manifests/cargo.packages.json` before running any step.
+If the file is missing, restore it from the checkout even when using
+`-SkipCargo`. If the bootstrap ran but installed no packages, check the
+`cargoPackages` entries, their Windows filters and your optional package
+selection. Ensure Cargo is available and rerun without `-SkipCargo`.
 
 ## PowerShell completions were skipped
 
@@ -62,10 +63,11 @@ select the relevant runtime tooling group, then rerun as needed.
 
 ## Unknown machine profile
 
-If a host is not recognized by `home/.chezmoi.toml.tmpl`, interactive chezmoi
-runs may prompt for `headless` and `ephemeral`. Non-interactive unknown hosts may
-default to headless and ephemeral. Review the generated chezmoi config before
-applying.
+The Linux VPS installer sets `DOTFILES_HEADLESS=1` during initialization.
+That selects the headless profile without prompting. Otherwise, unknown
+interactive hosts may prompt for `headless` and `ephemeral`. Unknown
+non-interactive hosts default to both. Review the generated chezmoi config
+before applying.
 
 ## `chezmoi diff` shows too many changes
 

@@ -52,8 +52,11 @@ If GitHub API access is needed by chezmoi externals or templates, set
 $env:CHEZMOI_GITHUB_ACCESS_TOKEN = "<token>"
 ```
 
-If `CHEZMOI_GITHUB_ACCESS_TOKEN` is not set and `BW_SESSION` is available, the
-chezmoi config template may attempt to read the GitHub token from Bitwarden.
+On a non-headless host, the config template reads the GitHub token from
+Bitwarden when `CHEZMOI_GITHUB_ACCESS_TOKEN` is unset and `BW_SESSION` is
+available. These checks run when chezmoi generates its configuration.
+If you unlocked Bitwarden after initialization, rerun `chezmoi init` from the
+existing source with `BW_SESSION` set to populate personal template data.
 
 ## Host and profile detection
 
@@ -70,7 +73,11 @@ data such as:
 - GitHub token exposure
 - Bitwarden command behavior
 
-Known personal hostnames are classified as personal. The placeholder work host
+The Debian VPS installer sets `DOTFILES_HEADLESS=1` for Linux initialization.
+This selects the headless profile before hostname checks. The ignore template
+then limits deployment to the terminal tools listed in its headless block.
+
+For regular hosts, known personal hostnames are classified as personal. The placeholder work host
 is classified as work. Unknown interactive hosts ask whether they are headless or
 ephemeral. Unknown non-interactive hosts default to headless and ephemeral.
 
@@ -127,6 +134,13 @@ that would otherwise be applied directly through a Scoop-managed link.
 The [Windows Scoop deployment hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
 copies the mapped files. Review the scope of the apply before running it.
 A file-only apply excludes the hook and bypasses this deployment workflow.
+
+The hook uses `SCOOP` from the current process or defaults to `~/scoop`.
+It stores its cache in `$XDG_STATE_HOME/chezmoi/scoop-deploy-state.json`.
+Check both variables in the shell running chezmoi. If `XDG_STATE_HOME` is
+empty or relative, the cache path can resolve inside the working directory.
+For a shared template used by a mapped file, list its source-relative path
+in `template_dependencies` so a change invalidates the cached render.
 
 ### Clash Verge Rev
 
