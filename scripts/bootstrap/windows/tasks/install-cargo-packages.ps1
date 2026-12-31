@@ -3,19 +3,18 @@
 # Install Cargo packages selected by the Windows bootstrap flow.
 
 # Strategy:
-# - Bootstrap cargo-binstall first with cargo install --locked.
+# - Bootstrap cargo-binstall with cargo install --locked if missing.
 # - For crates.io packages, prefer:
 #     cargo binstall --no-confirm --disable-strategies compile <name>
-# - If no prebuilt binary is available, fall back to:
+# - If cargo binstall exits with a nonzero status, fall back to:
 #     cargo install --locked <name>
 # - For git packages, use:
-#     cargo install --locked --git <url> --rev <rev> <name>
+#     cargo install --locked --git <url> [--rev <rev>] <name>
 
 # Notes:
 # - Optional package selection is handled by steps/50-cargo-packages.ps1.
-# - This task only installs the package objects it receives.
-# - When executed directly without -Packages, it installs all Windows-supported
-#   packages from manifests/cargo.packages.json.
+# - If -Packages is omitted or empty, this task selects all Windows-supported
+#   packages, including optional ones, from -Manifest (default manifests/cargo.packages.json).
 
 param(
   [string]$Manifest = "",
@@ -25,7 +24,7 @@ param(
   # Reinstall packages even if cargo install --list already contains them.
   [switch]$Force,
 
-  # Print commands without executing them.
+  # Print installation commands without running them. Cargo checks still run.
   [switch]$DryRun,
 
   # Do not pass --version to crates.io installs.

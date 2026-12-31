@@ -7,21 +7,12 @@ $ErrorActionPreference = "Stop"
 
 Write-Step "Installing Required Scoop Groups"
 
-# 说明：
-#   这一步只处理 scoopGroups 中 selection = required 的组。
-#   目标是尽早装好 bootstrap 后续真正依赖的工具链，例如：
-#     - git
-#     - pwsh
-#     - chezmoi
-#     - bitwarden-cli
-
 # 行为规则：
-#   1. 只看 group.selection = required 的组
-#   2. 如果某个包在 packageOptions 里被标记 selection = optional，则本步骤跳过它
-#      （它应留给后续更细的组内选择逻辑处理）
+#   1. 只处理 manifests/windows.packages.json 中 selection = required 的 Scoop 组
+#   2. 跳过组内标记为 optional 的包。后续交互步骤不会再处理 required 组
 #   3. installMode = manual 的包不自动安装，只汇总提醒
 #   4. installMode = skip 的包直接跳过
-#   5. 如果本次新装了 pwsh，并且当前还不是在 pwsh 中运行，则提示切换到 pwsh 后重跑
+#   5. 如果当前不是 Core 版且 pwsh 命令在安装后才可用，则提示切换到 pwsh 后重跑
 
 $windowsPackages = $Context.WindowsPackages
 if ($null -eq $windowsPackages)
@@ -101,9 +92,7 @@ function Get-RequiredGroupPackageSpecs
     .SYNOPSIS
         展开 required 组下的 bucket/package 列表，并合并 packageOptions。
     .DESCRIPTION
-        对 required group 来说：
-          - 包级 selection=optional => 本阶段跳过，留给后续更细的交互逻辑
-          - 包级 selection 未写 / required / default => 本阶段安装
+        排除 selection=optional 或 installMode=skip 的包，保留 manual 包供调用方提示。
     #>
   param(
     [Parameter(Mandatory = $true)]
@@ -138,9 +127,6 @@ function Get-RequiredGroupPackageSpecs
         $packageOption = $bucketPackageOptions.$packageName
       }
 
-      # 对 required group 来说：
-      # - 包级 selection=optional => 本阶段跳过，留给后续更细的交互逻辑
-      # - 包级 selection 未写 / required / default => 本阶段安装
       $packageSelection = [string](Get-ObjectPropValue -Object $packageOption -Name "selection" -Fallback "required")
       if ($packageSelection -eq "optional")
       {
@@ -204,7 +190,7 @@ foreach ($group in $requiredGroups)
 $hadPwshBefore   = Test-CommandExists "pwsh"
 $runningInPwsh7  = ($PSVersionTable.PSEdition -eq "Core")
 
-# 用普通 hashtable / array，避免强类型集合在 Windows PowerShell 5.1 下触发类型绑定问题
+# 以 PackageRef 去重，避免多个组重复安装同一个包。
 $plannedPackages = @{}
 $manualPackages  = @()
 $installResults  = @()
@@ -247,7 +233,7 @@ foreach ($group in $requiredGroups)
   }
 }
 
-# 新装了 pwsh 后刷新 PATH，确保同一会话能探测到它
+# 完成必选组后重新加载 PATH，再检查 pwsh 命令是否可用。
 Update-PathEnvironment
 
 $hasPwshAfter = Test-CommandExists "pwsh"

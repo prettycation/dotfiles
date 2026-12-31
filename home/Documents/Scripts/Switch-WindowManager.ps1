@@ -1,4 +1,5 @@
-# On login, keep a running desktop. Auto resumes the last successful explicit switch.
+# The login script passes -Manager if chezmoi finds leopardwm.exe at render time.
+# Without -Manager, keep the running manager or use Get-LoginManager to select one.
 [CmdletBinding()]
 param(
     [ValidateSet('GlazeWM', 'Wiri', 'LeopardWM')]

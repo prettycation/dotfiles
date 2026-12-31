@@ -2,7 +2,7 @@
 # Nuisance Window Manager (流氓窗口管理器)
 
 # 功能:
-# - 在桌面环境加载完毕后，自动关闭列表中指定的“流氓”进程。
+# - 登录后按名称查找并强制停止所有用户的匹配进程。
 #
 # 由计划任务调用：
 #   Startup - Nuisance Window Manager (Admin)
@@ -10,13 +10,13 @@
 # 设计要求：
 # - 非交互：不能 Read-Host / pause；
 # - 容错：目标进程不存在或已退出时不让任务失败；
-# - 幂等：重复运行不会产生副作用。
+# - 每次运行只检查一次列表中的每个名称，之后启动的进程不受影响。
 # ==================================================================================
 
 $ErrorActionPreference = "Continue"
 
 # --- 配置区域 ---
-# 在开机后自动关闭的程序的“进程名”(不含.exe)
+# 登录后要停止的进程名（不含 .exe）
 $nuisanceProcesses = @(
   @{
     ProcessName = "ControlCenterDaemon"
@@ -35,8 +35,7 @@ $waitTimeoutSeconds = 120
 
 Write-Host "--- [NWM] Nuisance Window Manager starting ---" -ForegroundColor Cyan
 
-# 等待桌面环境加载 (等待 explorer.exe 进程出现)
-# 确保脚本执行时，用户桌面已经初始化，目标进程也已经启动。
+# 检测到 explorer.exe 后再等 3 秒，超时则直接开始检查目标进程。
 Write-Host "[NWM] Waiting for the desktop environment (explorer.exe) to be ready..."
 
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -102,7 +101,7 @@ foreach ($item in $nuisanceProcesses)
     }
   } catch
   {
-    # 捕获 Stop-Process 可能出现的其他错误，例如权限不足或进程已在操作期间退出。
+    # 这里只捕获终止错误。Stop-Process 的非终止错误会显示后继续执行。
     Write-Warning "[NWM] An error occurred while trying to stop '$processName': $($_.Exception.Message)"
   }
 }

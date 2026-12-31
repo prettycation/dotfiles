@@ -22,9 +22,8 @@ Write-Step "Installing Selected Scoop Groups"
 #     4. installMode=manual 的包不会自动安装，只会提示用户手动处理
 #     5. installMode=skip 的包完全跳过
 
-#   这样就对应了当前 windows.scoop-classification.yaml 的语义：
-#     - group.selection 决定“组是否参与安装”
-#     - packageOverrides.<bucket>.<pkg>.selection 决定“组选中后包是否继续可选”
+#   导出脚本将 home/.chezmoidata/windows/scoop.packages.yaml 中的 packageOverrides
+#   写入 manifests/windows.packages.json 各组的 packageOptions，本步骤读取后者。
 
 $windowsPackages = $Context.WindowsPackages
 if ($null -eq $windowsPackages)
@@ -61,7 +60,7 @@ function Read-IndexSelection
         读取用户输入的序号选择。
     .DESCRIPTION
         支持：
-          - Enter：返回空
+          - Enter：指定 -AllowEmpty 时返回空，否则重新提示
           - 单个编号：1
           - 多个编号：1,3,5
           - 范围：2-4

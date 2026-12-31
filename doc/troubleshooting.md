@@ -9,25 +9,59 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 irm get.scoop.sh | iex
 ```
 
-Close and reopen PowerShell, then rerun the bootstrap from an elevated
-PowerShell session.
+Install any missing prerequisites with `scoop install git pwsh`, then rerun the
+bootstrap as Administrator in PowerShell 7. Git must be on `PATH` when Scoop
+adds buckets, before the required package group runs.
 
-## The bootstrap says PowerShell 7 was installed
+## `ConvertFrom-Json` rejects `-Depth` or bootstrap requests a restart
 
-Close the current window, open PowerShell 7 (`pwsh`) as Administrator, return to
-the repository, and rerun:
+Windows PowerShell 5.1 fails while reading manifests before the installer can
+install `pwsh`. If a non-Core session reaches the required group and `pwsh`
+becomes available during that step, the script also stops for a restart.
+Open PowerShell 7 (`pwsh`) as Administrator in the repository root and rerun.
 
 ```powershell
 ./scripts/bootstrap/windows/bootstrap.ps1
 ```
 
+## Scoop deployment paths
+
+If the [deployment hook](chezmoi.md#windows-scoop-managed-configuration) skips
+installed apps or writes `chezmoi/scoop-deploy-state.json` in the checkout,
+compare the paths in the shell running chezmoi with the persistent settings.
+
+```powershell
+foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
+    foreach ($scope in 'Process', 'User', 'Machine') {
+        [pscustomobject]@{
+            Name  = $name
+            Scope = $scope
+            Value = [Environment]::GetEnvironmentVariable($name, $scope)
+        }
+    }
+}
+```
+
+The hook reads the Process values. It defaults to `~/scoop` for per-user apps
+when `SCOOP` is blank. It needs an absolute `XDG_STATE_HOME` for the cache.
+Step 05 sets the latter for the user and the bootstrap process. An older
+terminal or agent may still pass stale values to child processes.
+
+If a persistent value appears empty, verify read access to `HKCU:\Environment`
+or `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` first.
+If only the process has stale values, restart the parent application or pass
+the verified paths to the affected command alone.
+
 ## Bitwarden secrets are empty
 
-Make sure Bitwarden is unlocked and `BW_SESSION` is exported in the same shell
-that runs chezmoi:
+The default `shell-workflow-cli` group provides chezmoi. The optional
+`security-cli` group provides `bw`. After `bw login`, unlock Bitwarden in the
+shell running chezmoi. If you initialized without a session, rerun `chezmoi init`
+from the existing source to refresh personal template data.
 
 ```powershell
 $env:BW_SESSION = bw unlock --raw
+chezmoi init
 chezmoi diff
 ```
 
@@ -44,22 +78,28 @@ selection. Ensure Cargo is available and rerun without `-SkipCargo`.
 
 ## PowerShell completions were skipped
 
-The PowerShell completions step is skipped if `-SkipPSCompletions` is passed or
-if no `powershellCompletions` entries are declared in the Windows package
-manifest. Refresh the generated manifests from the chezmoi source data, then
-rerun without `-SkipPSCompletions`.
+Check `-SkipPSCompletions` and the `powershellCompletions` list in
+`manifests/windows.packages.json`. With entries to install, step 60 requires
+the PSCompletions module from `shell-workflow-cli` in a fresh `pwsh -NoProfile`
+session. Missing modules cause an error. Existing completions are skipped.
+
+The [export hook](manifests.md#generated-manifest-hooks) reads `psc list`
+from the exporting machine. Changing that list alone does not trigger a
+refresh. Check the exported entries before rerunning the bootstrap.
 
 ## VS Code extensions were skipped
 
 The VS Code step only runs when the `code` command exists. Install VS Code
-through the optional editor group or manually, make sure `code` is available on
+through `editor-gui-vscode` or manually, make sure `code` is available on
 `PATH`, then rerun the bootstrap without `-SkipVSCode`.
 
 ## mise was skipped
 
-The mise step is skipped if `mise` is not installed, if no runtime configuration
-exists, or if runtime setup was explicitly disabled with `-SkipMise`. Install or
-select the relevant runtime tooling group, then rerun as needed.
+Check `-SkipMise` and whether `mise` is on `PATH` (group `build-runtime-cli`).
+Without an existing `$XDG_CONFIG_HOME/mise/config.toml`, step 40 skips setup
+when the `runtimes` array in `manifests/windows.runtimes.json` is empty (the
+default). Add [runtime declarations](manifests.md#runtime-cargo-and-vs-code-manifests)
+to create a config on the next run. If the config already exists, edit it directly.
 
 ## Unknown machine profile
 

@@ -75,14 +75,14 @@ TARGET_IMAGE="$WALLPAPER" # 默认直接喂原图
 FILE_MIME=$(file -b --mime-type "$WALLPAPER")
 NEED_CONVERT=false
 
-# 只有真实格式是 webp 时，才触发 ImageMagick 转换，修复 5249 致命错误
+# 仅为 WebP 生成缩略图，按 magick、convert、ffmpeg 的顺序选择工具
 if [[ "$FILE_MIME" == *"webp"* ]]; then
   NEED_CONVERT=true
 fi
 
 if [ "$NEED_CONVERT" = true ]; then
   TARGET_IMAGE="$CACHED_IMAGE"
-  # 如果缓存池里还没有这张图，才去调用 ImageMagick
+  # 缓存未命中时才调用转换工具
   if [ ! -f "$CACHED_IMAGE" ]; then
     if command -v magick &>/dev/null; then
       magick "$WALLPAPER" -resize 500x500\> "$CACHED_IMAGE"

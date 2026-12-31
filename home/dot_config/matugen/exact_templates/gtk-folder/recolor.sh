@@ -37,8 +37,7 @@ COLOR_TRASH_PAPER="{{colors.on_tertiary_container.default.hex}}"    # 废纸团�
 # ------------------------------------------------------------------------------
 # [3] 脚本与可执行文件 (text-x-script.svg / application-x-executable.svg)
 # ------------------------------------------------------------------------------
-# 重点修正：防止偏淡，主体使用 Primary Default (最鲜艳的主色)
-# 对应 Adwaita 原版光影逻辑：
+# 主体和阴影共用 secondary_container
 COLOR_SCRIPT_BODY=$MAIN_SHADOW                  # 主体 (原 #3584e4 - 基准蓝)
 COLOR_SCRIPT_HIGHLIGHT=$MAIN_HILIGHT       # 高光 (原 #99c1f1 - 亮蓝)
 COLOR_SCRIPT_MID="#f0f0f0"         # 侧面/次亮 (原 #62a0ea)
@@ -49,8 +48,7 @@ COLOR_SCRIPT_PALE="ffffff"           # 极亮部 (原 #d7e8fc)
 # ------------------------------------------------------------------------------
 # [4] 网页地球仪 (text-html.svg)
 # ------------------------------------------------------------------------------
-# [新增] 极高光/反光 (原 #b3d3f9, #d7e8fc) 
-# 建议：使用 secondary_fixed (通常比 dim 更亮) 或 surface_bright
+# 反光区域 (原 #b3d3f9、#d7e8fc) 使用固定浅灰色
 COLOR_HTML_PALE="#f0f0f0"
 COLOR_HTML_HIGHLIGHT=$MAIN_HILIGHT              # 中间向左上一级左上反光 (原 #99c1f1)
 COLOR_HTML_BODY=$MAIN_SHADOW                     # 球体中间 (原 #62a0ea)
@@ -64,7 +62,7 @@ COLOR_DOC_FOLD=$PAPER_FOLE_COLOR
 # ------------------------------------------------------------------------------
 # [5] 插件图标 (application-x-addon.svg)
 # ------------------------------------------------------------------------------
-# 你的要求：必须和 Folder (Secondary) 颜色一致
+# 主体、高光和阴影复用文件夹配色，轮廓使用 on_secondary
 COLOR_ADDON_BODY=$MAIN_COLOR       # 主体 (原 #3584e4 -> 对应 Folder Body)
 COLOR_ADDON_HIGHLIGHT=$MAIN_HILIGHT            # 高光 (原 #98c1f1 -> 对应 Folder Top)
 COLOR_ADDON_SHADOW=$MAIN_SHADOW     # 阴影 (原 #1c71d8 -> 对应 Folder Shadow)
@@ -84,7 +82,7 @@ COLOR_DOC_FOLD=$PAPER_FOLE_COLOR                                            # �
 # 绿色渐变 -> 映射为 Tertiary (强调色)
 COLOR_DOC_GRAD_ACCENT_START=$INVERSE_MAIN_COLOR       # 原 #50db81
 COLOR_DOC_GRAD_ACCENT_END=$INVERSE_MAIN_COLOR   # 原 #8ff0a4
-# 蓝色阴影 -> 映射为 Primary (主色)
+# 蓝色阴影从 secondary_fixed_dim 过渡到 tertiary_fixed_dim
 COLOR_DOC_GRAD_SHADE_START=$MAIN_COLOR         # 原 #4a86cf
 COLOR_DOC_GRAD_SHADE_END=$INVERSE_MAIN_COLOR # 原 #87bae1
 
@@ -100,7 +98,7 @@ COLOR_PRES_CHART_GREEN_DEEP=$INVERSE_MAIN_SHADOW # 饼图-深绿 (Accent Dark)
 COLOR_PRES_STAND_DARK="{{colors.outline.default.hex}}"
 COLOR_PRES_STAND_LIGHT="{{colors.outline.default.hex}}"
 # ------------------------------------------------------------------------------
-# [10] 音频文件 (audio-x-generic.svg)
+# [9] 音频文件 (audio-x-generic.svg)
 # ------------------------------------------------------------------------------
 # 对应之前的光影逻辑，映射到 Tertiary (第三色系) 以保持与其他图标的区别
 # 逻辑：Pale > Highlight > Body > Shadow > Deep

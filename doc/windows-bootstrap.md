@@ -5,19 +5,16 @@ repository.
 
 ## Permission model
 
-Use two different PowerShell contexts:
+Use the same Windows account for both steps.
 
-1. Install Scoop from a non-admin PowerShell session, because Scoop is a
-   user-level package manager.
-2. Run this repository's Windows bootstrap from an elevated PowerShell session,
-   because the bootstrap can configure machine-level prerequisites, environment
-   state, package managers, runtimes, completions, and developer tools that may
-   require administrator privileges.
+1. Install Scoop, Git and PowerShell 7 in a non-admin session.
+2. Run the bootstrap as Administrator in PowerShell 7 (`pwsh`). The entry script
+   requires elevation and reads manifests with `ConvertFrom-Json -Depth 30`
+   before preflight. Windows PowerShell 5.1 lacks that parameter.
 
 The `make bootstrap-windows` target is a convenience wrapper around PowerShell.
 It is appropriate only when the current environment provides compatible `make`,
-`pwsh`, and superuser semantics. On native Windows, the important requirement is
-that the bootstrap runs with superuser / administrator privileges.
+`pwsh`, and superuser semantics.
 
 ## Prerequisites
 
@@ -28,10 +25,10 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 irm get.scoop.sh | iex
 ```
 
-If Git is not installed yet, install it with Scoop:
+Install any missing prerequisites in the same non-admin session.
 
 ```powershell
-scoop install git
+scoop install git pwsh
 ```
 
 Then clone the repository:
@@ -41,13 +38,12 @@ git clone https://github.com/prettycation/dotfiles.git
 cd dotfiles
 ```
 
-If Git is unavailable before bootstrap, download the repository ZIP from GitHub,
-extract it, and open PowerShell in the extracted directory. The bootstrap can
-install Git later as part of the required Scoop group.
+Even with a ZIP checkout, put Git on `PATH` first. Step 10 adds Scoop buckets
+before step 15 processes the required group containing Git and PowerShell 7.
 
 ## Run the bootstrap
 
-Open PowerShell as Administrator, then run:
+Open PowerShell 7 as Administrator in the repository root and run the bootstrap.
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force
@@ -73,9 +69,8 @@ Optional flags:
 ./scripts/bootstrap/windows/bootstrap.ps1 -ChezmoiRepo "https://github.com/prettycation/dotfiles"
 ```
 
-If the bootstrap installs PowerShell 7 (`pwsh`) and asks you to restart, close the
-current window, open PowerShell 7 as Administrator, return to the repository
-directory, and run the bootstrap command again.
+At the group prompts, keep `shell-workflow-cli` (Shell 工作流 CLI) for chezmoi.
+Select `security-cli` (安全 CLI) if you need `bw` for Bitwarden-backed templates.
 
 ## What the bootstrap runs
 
@@ -109,12 +104,12 @@ scripts/bootstrap/windows/
 | Step | Purpose |
 | --- | --- |
 | `00-preflight.ps1` | Checks paths, loaded manifests, manifest shape, execution policy, Scoop availability, and tool status. |
-| `05-xdg-env.ps1` | Creates XDG-style user directories and user-level environment variables. |
+| `05-xdg-env.ps1` | Creates the mapped directories and file, and sets the variables in the User and Process scopes. |
 | `10-scoop-core.ps1` | Applies Scoop settings, then adds buckets declared in the Windows package manifest. |
-| `15-bootstrap-required.ps1` | Installs required bootstrap packages first. |
+| `15-bootstrap-required.ps1` | Processes required Scoop groups before the interactive group selection. |
 | `20-scoop-groups.ps1` | Prompts for default and optional Scoop package groups. |
 | `25-glazelia.ps1` | Uses `yasbc addons install` to set up Glazelia when YASB Dev is installed and its configuration directory is absent or empty. |
-| `40-mise.ps1` | Optionally configures mise and installs declared runtimes. |
+| `40-mise.ps1` | Runs `mise install` with an existing config or creates one from [runtime declarations](manifests.md#runtime-cargo-and-vs-code-manifests) when available. |
 | `50-cargo-packages.ps1` | Optionally installs declared Cargo packages using the Cargo package manifest. |
 | `60-pscompletions.ps1` | Optionally installs declared PowerShell completions from the Windows package manifest. |
 | `70-vscode.ps1` | Optionally installs VS Code extensions when `code` is available. |
@@ -123,18 +118,6 @@ The Scoop settings take effect before the bootstrap adds buckets or downloads
 packages. The bootstrap sets `update_nightly` to `true`. `aria2-enabled` is `false`, so the aria2 tuning applies only when aria2
 is enabled. With `show_manifest` enabled, Scoop asks for confirmation before
 installing each app.
-
-## What the bootstrap intentionally does not do
-
-The bootstrap does not automatically:
-
-- create `~/.config/chezmoi/chezmoi.toml`;
-- run `chezmoi init`;
-- run `chezmoi apply`;
-- sync the PowerShell profile.
-
-These steps remain manual because they may depend on Bitwarden secrets, local
-profile choices, and review of pending changes.
 
 ## XDG environment on Windows
 
@@ -157,4 +140,8 @@ the Scoop deployment cache.
 
 ## Continue with chezmoi
 
-After bootstrap, continue with [Applying with chezmoi](chezmoi.md).
+Open a new non-admin PowerShell 7 session and follow [Applying with chezmoi](chezmoi.md).
+The bootstrap prints the next steps and leaves `chezmoi init` and `chezmoi apply`
+to you. Unlock Bitwarden before initialization if you use personal template data.
+Review `chezmoi diff` before applying. The Windows apply also deploys the
+[PowerShell profile](../home/Documents/PowerShell/) and its startup scripts.

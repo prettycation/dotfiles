@@ -225,7 +225,7 @@ foreach ($app in $apps) {
     $globalAppPath = [System.IO.Path]::Combine($scoopGlobalRoot, "apps", $scoopApp)
     $isGlobal = (-not ([System.IO.Directory]::Exists($userAppPath)) -and ([System.IO.Directory]::Exists($globalAppPath)))
 
-    # 判断是否配置了 current_path (如果未配置，回退到 persist)
+    # 未指定 current_path 时先匹配 abyss 链接。声明了 link 却找不到目标时跳过部署。
     if ($hasAppPath) {
         # --- 模式 A: 部署到 current 目录 ---
         $appBase = if ($isGlobal) {
@@ -409,7 +409,7 @@ foreach ($app in $apps) {
         $tgtLen = if ($tgtFileInfo.Exists) { $tgtFileInfo.Length } else { 0 }
         $tgtTicks = if ($tgtFileInfo.Exists) { $tgtFileInfo.LastWriteTimeUtc.Ticks } else { 0 }
 
-        # 缓存键名增加 current_path，解决多路径映射下的缓存冲突
+        # 缓存键包含应用名、current_path 和相对路径。快筛时另行核对完整目标路径。
         $entryAppPath = if ($null -ne $currentPath) { $currentPath } else { "" }
         $entryKey = "$appName|$entryAppPath|$targetRelPath"
         $cached = $state['entries'][$entryKey]
@@ -417,7 +417,7 @@ foreach ($app in $apps) {
         # ----------------------------------------------------
         # 签名快筛 (Fast Skip)
         # ----------------------------------------------------
-        # 只对声明依赖的模板计算源文件摘要。
+        # 只有声明了 template_dependencies 的模板才计算模板本身和各依赖文件的摘要。
         $inputHashes = $null
         if ($isTmpl -and $app['template_dependencies']) {
             $inputs = @($file.FullName) + @(foreach ($dependency in $app['template_dependencies']) {
@@ -490,7 +490,7 @@ foreach ($app in $apps) {
                 Write-Host "  -> Skipped (same tmpl): $appName/$targetRelPath" -ForegroundColor DarkGray
             }
         } else {
-            # 普通文件：算 Hash 兜底 (MD5 算法比 SHA256 更快)
+            # 普通文件按 MD5 比较内容，强制刷新时直接复制。
             $shouldWrite = $true
             if ($tgtFileInfo.Exists -and -not $forceRefresh) {
                 $srcHash = (Get-FileHash $file.FullName -Algorithm MD5).Hash
@@ -529,7 +529,7 @@ foreach ($app in $apps) {
             tgtTicks = $finalTgtItem.LastWriteTimeUtc.Ticks
         }
         if ($inputHashes) { $state['entries'][$entryKey]['inputHashes'] = $inputHashes }
-        # 渲染结果相同也要记住新的源文件和依赖，避免下次重复解锁。
+        # 内容相同也要更新缓存，避免下次重复比较内容或渲染模板。
         $stateDirty = $true
     }
 

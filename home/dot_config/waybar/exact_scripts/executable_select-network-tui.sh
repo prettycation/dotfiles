@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# 脚本名称: nm-backend-selector.sh
+# 脚本名称: select-network-tui.sh
 # 功能描述: 检测 NetworkManager 的 WiFi 后端并启动相应的 TUI 工具 (impala 或 nmtui)
 # 最佳实践: 严格模式、错误处理、函数化、依赖检查
 # ==============================================================================
@@ -32,7 +32,7 @@ check_dependency() {
 get_wifi_backend() {
     local backend=""
 
-    # 1. 优先尝试通过 nmcli 获取（最准确，反映当前运行状态）
+    # 1. 优先尝试通过 nmcli 获取
     # 注意：并非所有版本的 nmcli 都能直接输出 wifi-backend
     if check_dependency "nmcli"; then
         backend=$(nmcli -t -f DEVICE,WIFI-BACKEND device show 2>/dev/null | head -n 1 | cut -d':' -f2 || true)
@@ -40,8 +40,7 @@ get_wifi_backend() {
 
     # 2. 如果 nmcli 未能获取，则解析配置文件
     if [[ -z "$backend" ]]; then
-        # 搜索所有可能的配置文件，查找 [device] 节下的 wifi.backend
-        # 使用 awk 处理多文件，匹配节和键值对
+        # 在 NetworkManager.conf 和 conf.d/*.conf 中取 [device] 下首个 wifi.backend
         backend=$(awk -F'=' '
             /^\[device\]/ { in_device=1; next }
             /^\[/ { in_device=0 }
@@ -55,7 +54,7 @@ get_wifi_backend() {
 
 # --- 主逻辑 ---
 main() {
-    # 0. 检查 NetworkManager 是否正在运行
+    # 0. 检查 nmcli 是否可用
     if ! check_dependency "nmcli"; then
         echo "Error: 'nmcli' 未安装，无法检测 NetworkManager 状态。" >&2
         exit 1

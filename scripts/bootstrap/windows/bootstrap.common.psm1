@@ -1,11 +1,7 @@
 # bootstrap.common.psm1
 
-# 作用：
-#   这是 bootstrap 的共享模块，放“可复用、与具体步骤无关”的公共函数。
-#   主入口 bootstrap.ps1 和各 steps/*.ps1 只负责调用这里的函数，不再重复定义 helper。
-
-# 设计边界：
-#   - 日志、环境探测、manifest 读取、Scoop 安装、XDG 初始化、mise 校验、chezmoi 状态查询
+# 入口和各步骤共享日志、环境探测、清单读取、Scoop 包安装、XDG 路径映射、
+# mise 校验和 chezmoi 状态查询函数。分组和交互选择逻辑在各步骤中定义。
 
 Set-StrictMode -Version Latest
 
@@ -94,7 +90,7 @@ function Update-PathEnvironment
     .SYNOPSIS
         从注册表重新加载 Machine/User PATH 到当前会话。
     .DESCRIPTION
-        适用于本次会话内刚安装 Scoop / pwsh / mise 等工具后，立即让后续步骤可见。
+        以 Machine 和 User 级 PATH 替换当前进程的 PATH，进程独有的条目会丢失。
     #>
   [CmdletBinding()]
   param()
@@ -245,9 +241,9 @@ function Assert-ManifestHasScoopGroups
 {
   <#
     .SYNOPSIS
-        确保 windows.packages.json 已经是新结构（scoopGroups）。
+        检查 windows.packages.json 是否包含 scoopGroups 字段。
     .DESCRIPTION
-        旧结构依赖 optional/scoopTools；当前 bootstrap 将只支持 scoopGroups。
+        如果仍有旧字段 optional，则发出警告。缺少 scoopGroups 会终止引导。
     #>
   [CmdletBinding()]
   param(
@@ -272,7 +268,7 @@ function Set-UserEnvironmentVariable
     .SYNOPSIS
         设置 User 级环境变量，并同步到当前会话。
     .DESCRIPTION
-        适合 XDG / DevDrive 一类机器本地初始化变量。
+        steps/05-xdg-env.ps1 用它写入 Get-XdgEnvironmentMap 中各项的 Path。
     #>
   [CmdletBinding()]
   param(
@@ -332,9 +328,9 @@ function Initialize-XdgDirectories
 {
   <#
     .SYNOPSIS
-        初始化 XDG 目录及对应的 User 环境变量。
+        旧版 XDG 初始化函数，仅适用于以路径字符串为值的旧映射。
     .DESCRIPTION
-        这是机器本地初始化步骤，不属于 chezmoi 模板渲染职责。
+        当前映射包含 Path 和 Type，实际初始化由 steps/05-xdg-env.ps1 完成。
     #>
   [CmdletBinding()]
   param()
@@ -359,7 +355,7 @@ function Test-ScoopAppInstalled
     .SYNOPSIS
         判断 Scoop 包是否已安装。
     .DESCRIPTION
-        使用 `scoop prefix <app>` 作为安装状态判断依据，
+        当 scoop prefix <app> 返回非空路径时，视为已安装。
     #>
   [CmdletBinding()]
   param(
@@ -702,9 +698,9 @@ function Get-ChezmoiSourcePath
 {
   <#
     .SYNOPSIS
-        返回当前 chezmoi source path；未初始化则返回空字符串。
+        返回 chezmoi source-path 的输出。命令不可用或发生异常时返回空字符串。
     .DESCRIPTION
-        这里只做状态查询，不负责初始化。
+        仅查询路径，不检查源目录是否存在或已有受管文件。
     #>
   [CmdletBinding()]
   param()
@@ -777,7 +773,7 @@ function Get-ManualChezmoiNextSteps
     .SYNOPSIS
         返回建议的手动 chezmoi / Bitwarden 后续步骤文本。
     .DESCRIPTION
-        新 bootstrap 只准备工具和环境，不自动执行私密配置落盘。
+        仅输出提示，由用户在普通 PowerShell 7 会话中初始化、检查和应用配置。
     #>
   [CmdletBinding()]
   param(
@@ -791,16 +787,16 @@ function Get-ManualChezmoiNextSteps
   }
 
   return @"
-Manual next steps:
-  1. Authenticate Bitwarden:
-       bw login
-       bw unlock
+Open a new non-admin PowerShell 7 session.
+  1. If you use Bitwarden, run bw login if needed, then unlock the vault:
+       `$env:BW_SESSION = bw unlock --raw
 
-  2. Export your BW session for this shell:
-       `$env:BW_SESSION = "<session>"
-
-  3. Initialize / apply chezmoi manually:
+  2. Initialize chezmoi and review the changes:
+     If shown, replace <repo-or-path> with your repository URL or local path.
        chezmoi init $repoText
+       chezmoi diff
+
+  3. Apply the reviewed changes, including the PowerShell profile:
        chezmoi apply
 "@
 }

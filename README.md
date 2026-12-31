@@ -14,19 +14,15 @@ documented in the [Linux guide](doc/linux-posix.md#debian-13-vps).
 
 ## What this repository does
 
-This repository separates workstation setup into three stages:
+On Windows, install Scoop, Git and PowerShell 7 first. The bootstrap sets
+user environment variables and installs selected packages, Cargo tools,
+PowerShell completions and VS Code extensions. Runtime installation depends
+on the [mise configuration](doc/manifests.md#runtime-cargo-and-vs-code-manifests).
+Run `chezmoi init`, `chezmoi diff` and `chezmoi apply` separately in a
+non-admin session.
 
-1. Bootstrap the machine by installing package-manager prerequisites, selected
-   packages, runtimes, Cargo tools, PowerShell completions, VS Code extensions,
-   and user-level environment variables.
-2. Apply dotfiles with chezmoi after local choices, profile data, and secrets are
-   ready.
-3. Use Make targets as repeatable wrappers when the host environment provides the
-   required tools and privilege model.
-
-The bootstrap phase and the chezmoi apply phase are intentionally separate. The
-Windows bootstrap prepares the machine, but it does not automatically run
-`chezmoi init` or `chezmoi apply`.
+The Debian VPS installer runs the Linux bootstrap, initializes the headless
+profile and shows the diff. It asks before applying the configuration.
 
 ## Platform support
 
@@ -38,12 +34,12 @@ Windows bootstrap prepares the machine, but it does not automatically run
 
 ## Windows quick start
 
-Install Scoop from a non-admin PowerShell session first:
+Install Scoop, Git and PowerShell 7 from a non-admin PowerShell session.
 
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 irm get.scoop.sh | iex
-scoop install git
+scoop install git pwsh
 ```
 
 Clone the repository:
@@ -53,30 +49,23 @@ git clone https://github.com/prettycation/dotfiles.git
 cd dotfiles
 ```
 
-Run the Windows bootstrap from an elevated PowerShell session:
+Open PowerShell 7 (`pwsh`) as Administrator in the cloned repository and run the bootstrap.
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force
 ./scripts/bootstrap/windows/bootstrap.ps1 -ChezmoiRepo "https://github.com/prettycation/dotfiles"
 ```
 
-If the bootstrap installs PowerShell 7 (`pwsh`) and asks you to restart, close the
-current window, open PowerShell 7 as Administrator, return to this repository,
-and run the bootstrap command again.
+Keep the default `shell-workflow-cli` group for chezmoi and PSCompletions.
+Select its optional Nushell package for the [shortcut guide](#windows-shortcut-guide).
+Select the optional `security-cli` group if you need the Bitwarden CLI (`bw`).
 
-After bootstrap, initialize and apply chezmoi manually:
+Return to a non-admin PowerShell 7 session. If you use Bitwarden, run `bw login`
+and set `$env:BW_SESSION = bw unlock --raw` before initializing chezmoi so
+[personal template data](doc/chezmoi.md#bitwarden-and-secrets) is available.
 
 ```powershell
 chezmoi init https://github.com/prettycation/dotfiles
-chezmoi diff
-chezmoi apply
-```
-
-If templates need Bitwarden-backed secrets, unlock Bitwarden first:
-
-```powershell
-bw login
-$env:BW_SESSION = bw unlock --raw
 chezmoi diff
 chezmoi apply
 ```
@@ -126,7 +115,7 @@ configuration.
 | Target                   | Purpose                                                                                 |
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | `make bootstrap-windows` | Run the Windows bootstrap through PowerShell using the configured superuser wrapper.    |
-| `make bootstrap-linux`   | Run the experimental Linux bootstrap script.                                            |
+| `make bootstrap-linux`   | Run the Linux package bootstrap only.                                                    |
 | `make diff`              | Run `chezmoi diff`.                                                                     |
 | `make status`            | Run `chezmoi status`.                                                                   |
 | `make doctor`            | Run `chezmoi doctor`.                                                                   |

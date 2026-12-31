@@ -35,7 +35,7 @@ if ($null -eq $Context.WindowsRuntimes)
 Write-OK "windows.packages.json loaded"
 Write-OK "windows.runtimes.json loaded"
 
-# 3) 新 manifest 结构检查
+# 3) 检查 manifest 中是否有 scoopGroups 字段
 Assert-ManifestHasScoopGroups -WindowsPackages $Context.WindowsPackages
 Write-OK "Manifest uses scoopGroups structure"
 
@@ -66,7 +66,7 @@ Suggested manual checks:
 
 Write-OK "Scoop is available"
 
-# 6) Scoop 基本连通性/可用性探测
+# 6) 运行 scoop --version 检查本地命令
 try
 {
   scoop --version *> $null
@@ -84,7 +84,7 @@ if (Test-CommandExists "git")
 } else
 {
   Write-Warn "Git is not currently available on PATH."
-  Write-Warn "This is acceptable if the repo was downloaded as a ZIP, but Git-related workflows will not work until git is installed."
+  Write-Warn "Scoop may need Git to add buckets before the required packages are installed."
 }
 
 # 8) PowerShell 版本提示
@@ -94,27 +94,27 @@ Write-Host "  Current PowerShell: $currentPSEdition $currentPSVersion" -Foregrou
 
 if (-not (Test-CommandExists "pwsh"))
 {
-  Write-Warn "PowerShell 7 (pwsh) is not currently available."
-  Write-Warn "A later bootstrap step may install it and ask you to restart under pwsh."
+  Write-Warn "The pwsh command is not available on PATH."
+  Write-Warn "Use PowerShell 7 and make sure pwsh is on PATH for the completions step."
 } else
 {
   Write-OK "pwsh is already available"
 }
 
-# 9) chezmoi / bw 仅做状态提示，不自动执行
+# 9) 查询 chezmoi 源路径和 bw 命令可用性，不执行初始化或登录
 if (Test-CommandExists "chezmoi")
 {
   $chezmoiSource = Get-ChezmoiSourcePath
   if ([string]::IsNullOrWhiteSpace($chezmoiSource))
   {
-    Write-Host "  chezmoi is installed but not initialized yet." -ForegroundColor DarkGray
+    Write-Host "  Could not determine the chezmoi source path." -ForegroundColor DarkGray
   } else
   {
     Write-Host "  chezmoi source: $chezmoiSource" -ForegroundColor DarkGray
   }
 } else
 {
-  Write-Host "  chezmoi is not installed yet (expected if it will be installed from bootstrap-core-cli)." -ForegroundColor DarkGray
+  Write-Host "  chezmoi is unavailable. Select the default shell-workflow-cli group to install it." -ForegroundColor DarkGray
 }
 
 if (Test-CommandExists "bw")
@@ -122,7 +122,7 @@ if (Test-CommandExists "bw")
   Write-Host "  Bitwarden CLI (bw) is already available." -ForegroundColor DarkGray
 } else
 {
-  Write-Host "  Bitwarden CLI (bw) is not installed yet (expected if it will be installed from bootstrap-core-cli)." -ForegroundColor DarkGray
+  Write-Host "  Bitwarden CLI (bw) is unavailable. Select the optional security-cli group to install it." -ForegroundColor DarkGray
 }
 
 Write-OK "Preflight checks passed"

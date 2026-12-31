@@ -120,7 +120,7 @@ TARGET_IMAGE="$WALLPAPER" # 默认直接喂原图
 FILE_MIME=$(file -b --mime-type "$WALLPAPER")
 NEED_CONVERT=false
 
-# 只有真实格式是 webp 时，才触发 ImageMagick 转换
+# 仅为 WebP 生成缩略图，按 magick、convert、ffmpeg 的顺序选择工具
 if [[ "$FILE_MIME" == *"webp"* ]]; then
   NEED_CONVERT=true
 fi
@@ -203,7 +203,7 @@ else
   echo "$WALLPAPER" >"$LAST_WALL_FILE"
 fi
 
-# [新增]：将本次成功生成的壁纸路径持久化到要求2的目录中
+# 记录本次输入的原始壁纸路径，供后续调用比较
 echo "$WALLPAPER" >"$LAST_PROCESSED_WALL_FILE"
 
 # --- 7. 刷新 GNOME 主题设置 ---

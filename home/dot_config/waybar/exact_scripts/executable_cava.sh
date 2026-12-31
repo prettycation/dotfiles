@@ -41,7 +41,7 @@ is_audio_active() {
 echo "$idle_output"
 
 while true; do
-    # 如果存在未静音的音频
+    # 检查是否有未暂停的播放流，静音不影响判断
     if is_audio_active; then
         if ! pgrep -P $$ -x cava >/dev/null; then
             # 这里的 sed 字典是根据你的 CHARS 动态生成的
@@ -59,7 +59,7 @@ while true; do
             wait 2>/dev/null
             echo "$idle_output"
         fi
-        # 没声音时，使用 subscribe 等待事件，被动唤醒，不产生任何循环开销
+        # 空闲时等待 sink-input 事件，最多 5 秒后重新检查
         timeout 5s pactl subscribe 2>/dev/null | grep --line-buffered "sink-input" | head -n 1 >/dev/null
     fi
 done

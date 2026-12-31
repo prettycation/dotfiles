@@ -1,4 +1,4 @@
-# scoop.package.yaml
+# scoop.packages.yaml
 
 # 作用：
 #   这是 Scoop 分类“源文件”，按“组 -> bucket -> 包名”维护。
@@ -20,14 +20,11 @@
 #                     - default  : 默认选中，但安装器可取消
 #                     - optional : 默认不选
 #   installPriority:  默认安装优先级，数字越小越早安装
-#   requiresAdmin:    默认是否需要管理员权限
-#   installMode:      默认安装模式
-#                     - auto   : 正常自动安装
-#                     - manual : 仅导出到清单，但安装时建议手动处理
-#                     - skip   : 导出时直接跳过
+#   导出器不读取 defaults.requiresAdmin 和 defaults.installMode。
+#   安装脚本默认使用 false 和 auto，单包例外写在 packageOverrides。
 
 # groups 字段：
-#   每个 group 表示一个“安装组”，后续 bootstrap 应按 group 维度给用户选择。
+#   bootstrap 先处理 required 组，再让用户选择 default 和 optional 组。
 
 # group 可配置字段：
 #   title:
@@ -112,9 +109,9 @@
 # packageOverrides 可配置字段：
 #   selection:
 #     覆盖组内该包的选择策略：
-#       - required : 组选中后，该包必须安装
-#       - default  : 组选中后，该包默认安装
-#       - optional : 组选中后，该包仍然是组内可选项
+#       - required / default / 未填：组选中后按 installMode 处理
+#       - optional：default 和 optional 组选中后单独询问
+#         required 组内的 optional 包会被跳过，后续步骤也不会再询问
 
 #   installPriority:
 #     覆盖该包的安装优先级。
@@ -122,9 +119,8 @@
 #     再不写则继承 defaults.installPriority。
 
 #   requiresAdmin:
-#     是否需要管理员权限。
-#     true  表示该包安装时需要管理员权限或建议在管理员上下文处理；
-#     false 表示不需要。
+#     true 会在组内可选包列表中显示管理员标记。
+#     引导脚本本身已要求管理员权限，不会为单个包另行提权。
 
 #   installMode:
 #     覆盖该包的安装模式：
@@ -176,11 +172,9 @@
 #   4. 在 buckets 下按 bucket alias 填入包名
 #   5. 仅在少数特殊包需要例外时，再去 packageOverrides 写覆盖
 #
-# 优先级建议：
-#   1xx  : 基础引导 / 必需 CLI
-#   2xx  : 常用 CLI / 核心工作流
-#   3xx  : GUI 工具 / 桌面应用
-#   9xx  : 未分类 / 实验性
+# 优先级示例：
+#   bootstrap-core-cli 为 10，常用 CLI 组为 20 到 50，misc-lab 为 999。
+#   新组参考相邻组的 promptOrder 和 installPriority，CLI 和 GUI 不分号段。
 #
 # 维护原则：
 #   - 优先改 groups，不要优先改 packageOverrides
