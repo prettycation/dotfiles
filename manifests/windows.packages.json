@@ -171,7 +171,7 @@
           "scoop-search"
         ],
         "margin": [
-          "kd"
+          "Karmenzind.kd"
         ]
       },
       "packageOptions": {
@@ -181,7 +181,7 @@
           }
         },
         "margin": {
-          "kd": {
+          "Karmenzind.kd": {
             "selection": "optional",
             "notes": "命令行翻译工具"
           }
@@ -600,7 +600,7 @@
           "typstyle"
         ],
         "margin": [
-          "freetex",
+          "zstar1003.FreeTex",
           "vi.websocat"
         ]
       },
@@ -618,7 +618,7 @@
           }
         },
         "margin": {
-          "freetex": {
+          "zstar1003.FreeTex": {
             "selection": "optional"
           },
           "vi.websocat": {
@@ -662,7 +662,7 @@
         ],
         "margin": [
           "hf-mirror.hfd",
-          "CLIProxyAPI",
+          "router-for-me.CLIProxyAPI",
           "trycua.cua-driver"
         ],
         "Ylemir_Scoop-Bucket": [
