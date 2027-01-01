@@ -183,6 +183,11 @@ Templates use `target_encoding`. Unchanged bytes are left alone. `-Force`
 or `CHEZMOI_SCOOP_FORCE=1` bypasses ordinary cache hits while preserving
 merge and private-input checks. A missing merge policy leaves its file pending.
 
+The Windows Weasel mapping targets `Rime.Weasel.nightly` and shares its
+Rime source with Linux. It copies the top-level and dictionary YAML files,
+the Lua modules listed in `includes` and `lua/simplehttp.dll`. Add new Windows
+modules to that list explicitly. Local Lua files and the Linux `.so` stay out.
+
 Under the selected state directory, `chezmoi/scoop-deploy-state.json` is
 a disposable render cache. Version 1 entries are rechecked on first use.
 Keep `chezmoi/scoop-merge-baselines.json` separately. Removing it loses
@@ -262,6 +267,14 @@ $mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-t
   version information, window placement, counters, history, credentials
   and unknown local fields stay local. Only an explicit private refresh can
   update the GitHub plugin token.
+
+  Flow's main settings keep working Python and Node paths. For each missing
+  or stale local path, deployment checks the user installation and then the
+  global installation for `python312/current/pythonw.exe` or
+  `nodejs-lts/current/node.exe`. A missing runtime leaves that field alone.
+  Deployment rechecks both choices on each run and includes only a fingerprint
+  in the cache. After installing a runtime, exit Flow and rerun
+  `& $deploy -Source $flow`.
 - **Windhawk** requires an existing UTF-16LE mod INI and an installed DLL.
   It manages `Mod.Disabled` and declared `[Settings]` keys. Each indexed
   style target and its styles form a group. The installed DLL, architecture

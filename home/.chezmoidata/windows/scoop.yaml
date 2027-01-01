@@ -117,6 +117,17 @@ scoop:
       source_base: "dot_local/share/fcitx5/rime"
       target_base: "AppData/Roaming/Rime"
       ignore_path: ".local/share/fcitx5"
+      # Windows 与 Linux 共享源目录。只复制指定的 Lua 模块和 Windows 动态库。
+      includes:
+        - "*.yaml"
+        - "dicts/*.yaml"
+        - "lua/input_text.lua"
+        - "lua/json.lua"
+        - "lua/kmm_yijian.lua"
+        - "lua/log.lua"
+        - "lua/sha2.lua"
+        - "lua/trans-all.lua"
+        - "lua/simplehttp.dll"
 
     - name: "windows-terminal-portbale"
       scoop_app: "windows-terminal"

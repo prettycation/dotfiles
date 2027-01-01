@@ -72,6 +72,7 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
     if ($previous -isnot [Collections.IDictionary]) { $previous = @{} }
     $remove = if ($Mapping.remove_settings) { $Mapping.remove_settings[$Item.Output] }
     $isFlow = $Item.Policy -eq 'flow'
+    $runtimePaths = $null
     for ($attempt = 0; $attempt -lt 3; $attempt++) {
         $guard = $null
         try {
@@ -90,6 +91,9 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
                 $plan = @{ Writes = $document.Groups; Pending = @() }
             } else {
                 $plan = Get-MergePlan $document.Groups $previous ($isFlow -and -not $exists -and -not $previous.psbase.Count)
+                if ($isFlow -and $Item.Output -eq 'Settings/Settings.json') {
+                    $runtimePaths = Add-FlowRuntimes $document.Local['PluginSettings'] $plan.Writes
+                }
             }
             $updated = $null
             if ($plan.Writes.psbase.Count) {
@@ -127,6 +131,7 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
             if ($plan.Pending.Count) { Show-Result 'pending' ("review groups: " + ($plan.Pending -join ', ')) }
             if ($null -ne $updated) { Show-Result 'write' 'merge settings' }
             elseif (-not $plan.Pending.Count) { Show-Result 'skip' 'no settings changes' }
+            if ($runtimePaths) { return Get-GroupHash $runtimePaths }
             return
         } catch [IO.IOException] {
             # The app can replace or lock the file while a deployment is in progress.

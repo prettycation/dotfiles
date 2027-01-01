@@ -83,6 +83,13 @@ Optional flags:
 
 At the group prompts, keep `shell-workflow-cli` (Shell 工作流 CLI) for chezmoi.
 Select `security-cli` (安全 CLI) if you need `bw` for Bitwarden-backed templates.
+The optional `input-method` group installs `abyss/Rime.Weasel.nightly` to match
+the Windows configuration mapping. The `editor-gui-zed` group is optional.
+Leave it unselected to keep Zed uninstalled.
+
+The `build-runtime-cli` group supplies Python 3.12 and Node.js LTS. You can
+skip it and still [deploy Flow Launcher settings](chezmoi.md#flow-launcher-and-windhawk).
+Missing runtimes leave their paths unset on a new installation.
 
 ## What the bootstrap runs
 

@@ -55,7 +55,8 @@ function Invoke-DeployFile($Item, $Mapping, $Install) {
     $desired = Get-DesiredFile $Item $Mapping $oldHash
     if ($desired.Hit) { Show-Result 'skip' 'cache hit'; return }
     if ($Item.Policy) {
-        Merge-SettingsFile $Item $desired.Bytes $Mapping $Install
+        $mergeInput = Merge-SettingsFile $Item $desired.Bytes $Mapping $Install
+        if ($mergeInput) { $desired.Input = Get-TextHash ($desired.Input + $mergeInput) }
         # Merge decisions depend on live groups. Never cache a whole settings file.
         $newHash = $null
     } else {

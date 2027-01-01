@@ -163,9 +163,9 @@ function Get-SelectedFiles($Selection) {
     }
 }
 
-function Get-Installation($Mapping, [bool]$Single) {
+function Get-Installation($Mapping, [bool]$Single, $Scopes = @('User', 'Global')) {
     $package = $Mapping.scoop_app
-    foreach ($scope in 'User', 'Global') {
+    foreach ($scope in $Scopes) {
         $root = Resolve-PhysicalPath $roots[$scope]
         $parent = Join-Within $root "apps/$package"
         if (-not [IO.Directory]::Exists($parent)) { continue }

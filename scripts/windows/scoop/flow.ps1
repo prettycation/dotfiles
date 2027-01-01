@@ -2,6 +2,48 @@ function Test-FlowRunning {
     return $null -ne (Get-Process -Name Flow.Launcher -ErrorAction SilentlyContinue)
 }
 
+function Get-FlowRuntime($LocalPath, $Package, $Executable) {
+    # Leave unrecognized values alone if Flow changes its settings schema.
+    if ($null -ne $LocalPath -and $LocalPath -isnot [string]) { return }
+    if ($LocalPath -is [string] -and [IO.Path]::IsPathFullyQualified($LocalPath)) {
+        # Leave network and device paths alone without probing them on every save.
+        if ($LocalPath -match '^[\\/]{2}' -or [IO.File]::Exists($LocalPath)) { return $LocalPath }
+    }
+    foreach ($scope in 'User', 'Global') {
+        try {
+            $install = Get-Installation @{ scoop_app = $Package; current_path = '' } $false $scope
+            $file = Join-Within $install.Current $Executable
+            if ([IO.File]::Exists($file)) {
+                # Keep the stable junction in Flow's settings across Scoop upgrades.
+                return [IO.Path]::Combine($roots[$scope], 'apps', $Package, 'current', $Executable)
+            }
+        } catch {
+            # An absent or broken optional runtime must not block other settings.
+            continue
+        }
+    }
+}
+
+function Add-FlowRuntimes($Settings, $Writes) {
+    # Paths belong to this machine. Recheck each new snapshot independently
+    # of repository decisions and include only their hash in the render cache.
+    if ($null -eq $Settings) { $Settings = @{} }
+    if ($Settings -isnot [Collections.IDictionary]) {
+        throw 'deploy: unexpected Flow object type'
+    }
+    $paths = [ordered]@{
+        PythonExecutablePath = Get-FlowRuntime $Settings['PythonExecutablePath'] 'python312' 'pythonw.exe'
+        NodeExecutablePath = Get-FlowRuntime $Settings['NodeExecutablePath'] 'nodejs-lts' 'node.exe'
+    }
+    foreach ($field in $paths.Keys) {
+        if ($paths[$field] -and $paths[$field] -cne $Settings[$field]) {
+            $key = "PluginSettings.$field"
+            Add-Setting $Writes $key $key $paths $Settings $field
+        }
+    }
+    return $paths
+}
+
 # PowerShell before 7.5 converts timestamp strings to local DateTime values.
 # Parse with the bundled Json.NET reader to keep the app's original strings.
 function Read-FlowValue($Reader) {
