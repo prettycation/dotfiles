@@ -60,13 +60,14 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
         } elseif ($name -in $ApplyRepository -or $Initialize -or
             (-not $Deleted -and $old -and $repoHash -cne $old.repo -and $localHash -ceq $old.local) -or
             (-not $Deleted -and -not $Previous.Contains($name) -and $Previous.psbase.Count -and -not $pair.Local.psbase.Count)) {
-            $writes[$name] = $pair
             # Accept the actual post-write group, including local-only style members.
             $after = $pair.Repository.Clone()
             foreach ($key in $pair.Local.psbase.Keys) {
                 if ($key -notin $pair.Managed) { $after[$key] = $pair.Local[$key] }
             }
-            $localHash = Get-GroupHash $after
+            $afterHash = Get-GroupHash $after
+            if ($afterHash -cne $localHash) { $writes[$name] = $pair }
+            $localHash = $afterHash
         } else {
             $accepted[$name] = $old ?? @{ pending = $true }
             if (-not $old -or $repoHash -cne $old.repo) { $pending.Add($name) }
@@ -82,7 +83,9 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
     $path = $Item.Target
     $key = $Item.Key + '|' + (Get-TextHash $path.ToUpperInvariant())
     $previous = $baseline.entries[$key]
-    if ($previous -isnot [Collections.IDictionary]) { $previous = @{} }
+    # Dropping the last managed group leaves an empty but valid deployment history.
+    $hasBaseline = $previous -is [Collections.IDictionary]
+    if (-not $hasBaseline) { $previous = @{} }
     $remove = if ($Mapping.remove_settings) { $Mapping.remove_settings[$Item.Output] }
     $isFlow = $Item.Policy -eq 'flow'
     for ($attempt = 0; $attempt -lt 3; $attempt++) {
@@ -102,8 +105,8 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
                 # the credential, even in the merge baseline.
                 $plan = @{ Writes = $document.Groups; Pending = @() }
             } else {
-                $initialize = $isFlow -and -not $exists -and -not $previous.psbase.Count
-                $deleted = $isFlow -and -not $exists -and -not $initialize
+                $initialize = $isFlow -and -not $exists -and -not $hasBaseline
+                $deleted = $isFlow -and -not $exists -and $hasBaseline
                 $plan = Get-MergePlan $document.Groups $previous $initialize $deleted
                 if ($isFlow -and $Item.Output -eq 'Settings/Settings.json' -and
                     (-not $deleted -or $plan.Writes.psbase.Count)) {
@@ -138,7 +141,8 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
                     Write-AtomicFile $path $updated -ReplaceExisting:$exists -ExpectedHash $before
                     if ((Get-Hash ([IO.File]::ReadAllBytes($path))) -cne (Get-Hash $updated)) { continue }
                 }
-                if (-not $Item.Private -and (Get-GroupHash $plan.Accepted) -cne (Get-GroupHash $previous)) {
+                if (-not $Item.Private -and (-not $hasBaseline -or
+                    (Get-GroupHash $plan.Accepted) -cne (Get-GroupHash $previous))) {
                     $baseline.entries[$key] = $plan.Accepted
                     $script:baselineDirty = $true
                 }
