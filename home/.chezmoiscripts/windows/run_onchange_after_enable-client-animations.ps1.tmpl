@@ -1,0 +1,43 @@
+{{- if and (eq .chezmoi.os "windows") .personal (not .headless) (not .ephemeral) -}}
+$ErrorActionPreference = 'Stop'
+
+Add-Type -Namespace Dotfiles -Name VisualEffects -MemberDefinition @'
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool SystemParametersInfoW(uint action, uint param, IntPtr value, uint flags);
+'@
+
+$SPI_SETCLIENTAREAANIMATION = 0x1043
+$SPIF_UPDATEINIFILE = 0x01
+$SPIF_SENDCHANGE = 0x02
+$flags = $SPIF_UPDATEINIFILE -bor $SPIF_SENDCHANGE
+if (-not [Dotfiles.VisualEffects]::SystemParametersInfoW($SPI_SETCLIENTAREAANIMATION, 0, [IntPtr]1, $flags)) {
+    throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error())
+}
+
+# The session can change while the saved profile still has animations disabled.
+# Check the current user's hive through the registry provider independently.
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$preference = @{
+    hDefKey = [uint32]2147483651 # HKEY_USERS
+    sSubKeyName = "$sid\Control Panel\Desktop"
+    sValueName = 'UserPreferencesMask'
+}
+
+function Get-VisualPreferenceMask {
+    $read = Invoke-CimMethod -Namespace root\default -ClassName StdRegProv -MethodName GetBinaryValue -Arguments $preference
+    if ($read.ReturnValue -ne 0 -or $read.uValue.Length -lt 5) {
+        throw "Cannot read UserPreferencesMask (registry status $($read.ReturnValue))."
+    }
+    return ,([byte[]]$read.uValue)
+}
+
+$mask = Get-VisualPreferenceMask
+$clientAnimation = 0x02
+if (($mask[4] -band $clientAnimation) -eq 0) {
+    $mask[4] = $mask[4] -bor $clientAnimation
+    $write = Invoke-CimMethod -Namespace root\default -ClassName StdRegProv -MethodName SetBinaryValue -Arguments ($preference + @{ uValue = $mask })
+    if ($write.ReturnValue -ne 0 -or (((Get-VisualPreferenceMask)[4] -band $clientAnimation) -eq 0)) {
+        throw "Could not persist client-area animations (registry status $($write.ReturnValue))."
+    }
+}
+{{- end -}}
