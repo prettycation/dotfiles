@@ -133,10 +133,12 @@ this order.
 1. If `current_path` is present, it selects a path under the app's `current`
    directory. An empty string selects the directory itself.
 2. Otherwise, the hook matches `target_base` against the end of a link target
-   recorded in `@abgox.abyss.json`. If the installed manifest declares a link,
-   an empty or unmatched `target_base` causes the hook to skip the mapping.
+   recorded in `@abgox.abyss.json`. A declared link requires a valid record
+   and exactly one matching target. Missing or ambiguous matches block deployment.
 3. For an app without a link, `target_base` is relative to the app's existing
-   persist directory. Omit it to use that directory itself.
+   persist directory. Omit it to use that directory itself. This also applies
+   to an Abyss v2 record with no `links` field, such as InputTip, when the
+   installed manifest declares neither `link` nor `abyss.link`.
 
 Set `ignore_path` for files or directories that would otherwise be applied
 directly through a Scoop-managed link. If a target or cache path is unexpected,
@@ -212,7 +214,10 @@ replaces the LazyVim watcher. Each write checks the actual path, including
 after `:saveas`. Before recording an ordinary save, the handler checks
 `chezmoi managed` with secrets and external refreshes disabled. It skips
 sources ignored on this platform and clears their old retry entries.
-Managed sources use `chezmoi.nvim` for a file-only apply.
+Before a file-only apply through `chezmoi.nvim`, the handler checks managed
+templates with `chezmoi cat --skip-secrets`. If chezmoi skips a template
+because it needs a secret, even through an include, the save stays
+`pending` and the destination stays untouched. An empty render is valid.
 SSH and private Mihomo templates need a manual apply with the vault unlocked.
 Saving a mapped source or declared dependency runs only `-Source`. The
 command checks the current mapping, installation and merge policy again.
@@ -263,7 +268,8 @@ $mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-t
 
 - **Flow Launcher** can initialize absent files on first use. Once a baseline
   exists, deleting a file locally keeps it absent, even if a runtime becomes
-  available. To restore all managed settings for that file, preview
+  available or the repository drops the last managed group. To restore all
+  managed settings for that file, preview
   `& $deploy -Source $flow -ApplyRepository '*' -Preview`, then repeat
   without `-Preview`. A partial decision cannot recreate a deleted file.
   Exit Flow completely and rerun the file command if it reports a running instance.
