@@ -290,8 +290,10 @@ $mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-t
   `& $deploy -Source $flow`.
 - **Windhawk** requires an existing UTF-16LE mod INI and an installed DLL.
   It manages `Mod.Disabled` and declared `[Settings]` keys. Each indexed
-  style target and all its local styles form a group. A local style addition
-  conflicts with a repository target change. Accepting the repository
+  style target and all its local styles form a group. Adding a local style
+  conflicts with a repository change to a different target. If both sides
+  switch to the same target and all managed styles agree, deployment
+  accepts the change without rewriting the INI. Accepting the repository
   updates only declared keys and explicit removals. Local-only styles,
   the installed DLL, architecture and version stay local. Full runs skip
   missing or invalid local mods. Targeted runs report them as pending.

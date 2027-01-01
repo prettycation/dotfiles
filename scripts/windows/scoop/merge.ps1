@@ -52,29 +52,38 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
     foreach ($name in $Groups.psbase.Keys) {
         $pair = $Groups[$name]
         $repoHash = Get-GroupHash $pair.Repository
-        $localHash = Get-GroupHash $pair.Local
         $old = $Previous[$name]
         if ($old -isnot [Collections.IDictionary] -or -not $old.repo -or -not $old.local) { $old = $null }
-        if ($name -in $KeepLocal -or $repoHash -ceq $localHash) {
-            # Explicit acceptance or convergence, including both sides deleting a key.
-        } elseif ($name -in $ApplyRepository -or $Initialize -or
-            (-not $Deleted -and $old -and $repoHash -cne $old.repo -and $localHash -ceq $old.local) -or
-            (-not $Deleted -and -not $Previous.Contains($name) -and $Previous.psbase.Count -and -not $pair.Local.psbase.Count)) {
-            # Accept the actual post-write group, including local-only style members.
-            $after = $pair.Repository.Clone()
-            foreach ($key in $pair.Local.psbase.Keys) {
-                if ($key -notin $pair.Managed) { $after[$key] = $pair.Local[$key] }
-            }
-            $afterHash = Get-GroupHash $after
-            if ($afterHash -cne $localHash) { $writes[$name] = $pair }
-            $localHash = $afterHash
-        } else {
-            $accepted[$name] = $old ?? @{ pending = $true }
-            if (-not $old -or $repoHash -cne $old.repo) { $pending.Add($name) }
+        $apply = $Initialize -or $name -in $ApplyRepository
+        if ($old -and $repoHash -ceq $old.repo -and -not $apply -and $name -notin $KeepLocal) {
             # A local edit alone never advances the accepted value.
+            $accepted[$name] = $old
             continue
         }
-        $accepted[$name] = @{ repo = $repoHash; local = $localHash }
+
+        $localHash = Get-GroupHash $pair.Local
+        if ($name -in $KeepLocal -or $repoHash -ceq $localHash) {
+            $accepted[$name] = @{ repo = $repoHash; local = $localHash }
+            continue
+        }
+
+        # Retained styles count as local edits, but can also make the proposed
+        # group identical to the current one. First use still requires a decision.
+        $after = $pair.Repository.Clone()
+        foreach ($key in $pair.Local.psbase.Keys) {
+            if ($key -notin $pair.Managed) { $after[$key] = $pair.Local[$key] }
+        }
+        $afterHash = Get-GroupHash $after
+        $converged = $old -and $afterHash -ceq $localHash
+        $repoOnly = $old -and $localHash -ceq $old.local
+        $newGroup = $Previous.psbase.Count -and -not $Previous.Contains($name) -and -not $pair.Local.psbase.Count
+        if ($apply -or $converged -or (-not $Deleted -and ($repoOnly -or $newGroup))) {
+            if ($afterHash -cne $localHash) { $writes[$name] = $pair }
+            $accepted[$name] = @{ repo = $repoHash; local = $afterHash }
+        } else {
+            $accepted[$name] = $old ?? @{ pending = $true }
+            $pending.Add($name)
+        }
     }
     return @{ Accepted = $accepted; Writes = $writes; Pending = $pending }
 }
