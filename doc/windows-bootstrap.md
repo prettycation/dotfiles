@@ -8,9 +8,9 @@ repository.
 Use the same Windows account for both steps.
 
 1. Install Scoop, Git and PowerShell 7 in a non-admin session.
-2. Run the bootstrap as Administrator in PowerShell 7 (`pwsh`). The entry script
-   requires elevation and reads manifests with `ConvertFrom-Json -Depth 30`
-   before preflight. Windows PowerShell 5.1 lacks that parameter.
+2. Run the bootstrap as Administrator in PowerShell 7 (`pwsh`). The entry
+   script checks the shell version before loading helpers or reading manifests.
+   Windows PowerShell 5.1 lacks `ConvertFrom-Json -Depth 30`.
 
 The `make bootstrap-windows` target is a convenience wrapper around PowerShell.
 It is appropriate only when the current environment provides compatible `make`,
@@ -38,8 +38,20 @@ git clone https://github.com/prettycation/dotfiles.git
 cd dotfiles
 ```
 
-Even with a ZIP checkout, put Git on `PATH` first. Step 10 adds Scoop buckets
-before step 15 processes the required group containing Git and PowerShell 7.
+For a ZIP checkout, extract the archive and open the directory containing
+`manifests/` and `scripts/`. You still need Git on `PATH`. Step 10 adds Scoop
+buckets before step 15 processes the required group containing Git and
+PowerShell 7. Reopen the elevated `pwsh` session after installing either tool.
+Verify `git --version`, `scoop --version` and `scoop bucket list` there.
+
+Preflight checks the [approved sources](manifests.md#windows-package-manifest)
+and package declarations before step 05 writes XDG variables. An existing
+alias must point to the declared repository, including `main` at
+`https://github.com/ScoopInstaller/Main`. If Scoop lists a local directory
+for an unpacked default bucket, review it and run `scoop update` from the
+non-admin session to convert it to a Git checkout. For other mismatches,
+inspect the remote and resolve the conflict manually. Bootstrap never
+replaces an existing bucket.
 
 ## Run the bootstrap
 
@@ -71,6 +83,13 @@ Optional flags:
 
 At the group prompts, keep `shell-workflow-cli` (Shell 工作流 CLI) for chezmoi.
 Select `security-cli` (安全 CLI) if you need `bw` for Bitwarden-backed templates.
+The optional `input-method` group installs `abyss/Rime.Weasel.nightly` to match
+the Windows configuration mapping. The `editor-gui-zed` group is optional.
+Leave it unselected to keep Zed uninstalled.
+
+The `build-runtime-cli` group supplies Python 3.12 and Node.js LTS. You can
+skip it and still [deploy Flow Launcher settings](chezmoi.md#flow-launcher-and-windhawk).
+Missing runtimes leave their paths unset on a new installation.
 
 ## What the bootstrap runs
 
@@ -84,6 +103,7 @@ The VS Code task reads its own extensions manifest when it runs.
 scripts/bootstrap/windows/
 ├── bootstrap.ps1
 ├── bootstrap.common.psm1
+├── scoop-sources.ps1
 ├── steps/
 │   ├── 00-preflight.ps1
 │   ├── 05-xdg-env.ps1
@@ -103,9 +123,9 @@ scripts/bootstrap/windows/
 
 | Step | Purpose |
 | --- | --- |
-| `00-preflight.ps1` | Checks paths, loaded manifests, manifest shape, execution policy, Scoop availability, and tool status. |
+| `00-preflight.ps1` | Checks paths, manifests, Git and Scoop commands, package ownership and existing bucket URLs. Reports execution policy and tool status. |
 | `05-xdg-env.ps1` | Creates the mapped directories and file, and sets the variables in the User and Process scopes. |
-| `10-scoop-core.ps1` | Applies Scoop settings, then adds buckets declared in the Windows package manifest. |
+| `10-scoop-core.ps1` | Rechecks sources, applies Scoop settings, adds missing buckets and verifies their URLs. |
 | `15-bootstrap-required.ps1` | Processes required Scoop groups before the interactive group selection. |
 | `20-scoop-groups.ps1` | Prompts for default and optional Scoop package groups. |
 | `25-glazelia.ps1` | Uses `yasbc addons install` to set up Glazelia when YASB Dev is installed and its configuration directory is absent or empty. |
@@ -117,7 +137,8 @@ scripts/bootstrap/windows/
 The Scoop settings take effect before the bootstrap adds buckets or downloads
 packages. The bootstrap sets `update_nightly` to `true`. `aria2-enabled` is `false`, so the aria2 tuning applies only when aria2
 is enabled. With `show_manifest` enabled, Scoop asks for confirmation before
-installing each app.
+installing each app. Install commands use the declared `bucket/package`,
+including `main`. Adding a bucket does not select its optional packages.
 
 ## XDG environment on Windows
 

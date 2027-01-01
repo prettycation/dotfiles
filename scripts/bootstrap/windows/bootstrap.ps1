@@ -40,6 +40,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Windows PowerShell 5.1 cannot read the manifests with ConvertFrom-Json -Depth.
+if ($PSVersionTable.PSVersion.Major -lt 7)
+{
+  throw "PowerShell 7 is required. Install it with 'scoop install pwsh' in a non-admin shell, then run bootstrap in pwsh as Administrator."
+}
+
 # Load shared helpers used by all steps.
 Import-Module (Join-Path $PSScriptRoot "bootstrap.common.psm1") -Force
 

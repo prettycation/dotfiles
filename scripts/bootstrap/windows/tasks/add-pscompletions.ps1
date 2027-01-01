@@ -1,590 +1,133 @@
-# add-pscompletions.ps1
-
-# Add PSCompletions entries declared in manifests/windows.packages.json.
-
-# Expected manifest shape:
-# {
-#   "powershellCompletions": [
-#     { "completion": "git", "alias": "git" },
-#     { "completion": "cargo", "alias": "cargo" }
-#   ]
-# }
-
-# The calling step enables StrictMode. This task disables it and runs each psc
-# command in a fresh pwsh -NoProfile process with StrictMode off. PSCompletions
-# can otherwise fail when it reads a missing dynamic property.
-
+# Step 60 passes the manifest entries directly. Standalone use accepts a path.
 param(
-  [string]$Manifest = "",
-
-  [object[]]$Completions = @(),
-
-  # Re-add completions even if psc list already contains them.
+  [string]$Manifest = "$PSScriptRoot/../../../../manifests/windows.packages.json",
+  [object[]]$Completions,
   [switch]$Force,
-
-  # Print commands without executing them.
   [switch]$DryRun
 )
 
 Set-StrictMode -Off
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
+$readerPath = Join-Path $PSScriptRoot '../../../windows/pscompletions.ps1'
+. $readerPath
 
-$bootstrapRoot = Split-Path -Parent $PSScriptRoot
-
-function Write-TaskStep
+# PSCompletions reads dynamic properties that may be absent under StrictMode.
+# Pass arguments as data so aliases with spaces or quotes stay one argument.
+function Invoke-CleanPwsh([string[]]$Words)
 {
-  param([string]$Message)
+  $output = & pwsh -NoLogo -NoProfile -NonInteractive -Command {
+    param($Reader, $CommandWords)
 
-  Write-Host ""
-  Write-Host "━━━ $Message ━━━" -ForegroundColor Cyan
-}
-
-function Write-TaskOk
-{
-  param([string]$Message)
-
-  Write-Host " ✓ $Message" -ForegroundColor Green
-}
-
-function Write-TaskWarn
-{
-  param([string]$Message)
-
-  Write-Host " ⚠ $Message" -ForegroundColor Yellow
-}
-
-function Get-RepoRoot
-{
-  param([string]$StartPath)
-
-  $current = (Resolve-Path $StartPath).Path
-
-  while (-not [string]::IsNullOrWhiteSpace($current))
-  {
-    $manifestPath = Join-Path $current "manifests\windows.packages.json"
-
-    if (Test-Path -LiteralPath $manifestPath)
+    Set-StrictMode -Off
+    $ErrorActionPreference = 'Stop'
+    Import-Module PSCompletions -ErrorAction Stop
+    if ($CommandWords[0] -eq 'list')
     {
-      return $current
+      . $Reader
+      Get-PscInventory
+      return
     }
 
-    $parent = Split-Path $current -Parent
+    $global:LASTEXITCODE = 0
+    psc @CommandWords | Out-Host
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  } -Args $readerPath, $Words
 
-    if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $current)
+  if ($LASTEXITCODE -ne 0)
+  {
+    throw "psc $Words failed with exit code $LASTEXITCODE."
+  }
+  if ($Words[0] -eq 'list')
+  {
+    if ($output.Modern -isnot [bool] -or $null -eq $output.Items)
     {
-      break
+      throw 'Could not read the installed PowerShell completions.'
     }
-
-    $current = $parent
+    return $output
   }
-
-  throw "Could not locate repo root from '$StartPath'."
 }
 
-function Get-PropertyValue
+function Add-PSCompletion($Item, $Inventory)
 {
-  param(
-    [object]$Object,
-    [string]$Name,
-    [object]$Fallback = $null
-  )
+  $name = $Item.completion
+  $aliases = @($Item.alias)
+  $existing = $Inventory.Items | Where-Object completion -EQ $name
 
-  if ($null -ne $Object -and $Object.PSObject.Properties[$Name])
+  if (-not $Inventory.Modern)
   {
-    return $Object.$Name
+    if ($aliases.Count -gt 1) { throw 'Multiple aliases require PSCompletions 8 or later.' }
+    if ($existing -and -not $Force) { return $false }
+    $words = @('add', $name)
+    if ($aliases[0] -cne $name) { $words += $aliases[0] }
+    Invoke-CleanPwsh $words
+    return $true
   }
 
-  return $Fallback
+  $changed = $false
+  if (-not $existing -or $Force)
+  {
+    Invoke-CleanPwsh @('add', $name)
+    # The library supplies defaults on add. Only add aliases that are still missing.
+    $existing = (Invoke-CleanPwsh @('list')).Items | Where-Object completion -EQ $name
+    if (-not $existing) { throw "psc add did not install $name." }
+    $changed = $true
+  }
+  $missing = @($aliases | Where-Object { $existing.alias -cnotcontains $_ })
+  if (-not $missing.Count) { return $changed }
+  foreach ($alias in $missing)
+  {
+    Invoke-CleanPwsh @('alias', 'add', $name, $alias)
+  }
+
+  # Module initialization can reset the exit code after a failed settings write.
+  $saved = (Invoke-CleanPwsh @('list')).Items | Where-Object completion -EQ $name
+  foreach ($alias in $aliases)
+  {
+    if ($saved.alias -cnotcontains $alias) { throw "psc did not save all requested aliases for $name." }
+  }
+  return $true
 }
 
-function Format-Command
+if (-not $PSBoundParameters.ContainsKey('Completions'))
 {
-  param(
-    [string]$FilePath,
-    [string[]]$CommandArguments
-  )
-
-  $parts = @($FilePath)
-
-  foreach ($argument in $CommandArguments)
-  {
-    if ($argument -match '\s')
-    {
-      $parts += '"' + ($argument -replace '"', '\"') + '"'
-    } else
-    {
-      $parts += $argument
-    }
-  }
-
-  return ($parts -join " ")
+  $Completions = (Get-Content -LiteralPath $Manifest -Raw | ConvertFrom-Json -Depth 50).powershellCompletions
 }
 
-function ConvertTo-Base64Command
+$items = @(ConvertTo-PscEntries $Completions -Manifest | Sort-Object completion)
+if (-not $items.Count)
 {
-  param(
-    [Parameter(Mandatory = $true)]
-    [string]$Command
-  )
-
-  $bytes = [System.Text.Encoding]::Unicode.GetBytes($Command)
-  return [Convert]::ToBase64String($bytes)
+  Write-Warning 'No PowerShell completions declared.'
+  return
 }
 
-function Invoke-CleanPwsh
+if ($DryRun)
 {
-  param(
-    [Parameter(Mandatory = $true)]
-    [string]$Command,
-
-    [switch]$AllowFailure
-  )
-
-  $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
-
-  if ($null -eq $pwsh)
+  foreach ($item in $items)
   {
-    throw "pwsh is required to run PSCompletions in an isolated process."
+    Write-Host "DRY-RUN: ensure $($item.completion) with aliases $($item.alias -join ', ')"
   }
-
-  $encodedCommand = ConvertTo-Base64Command -Command $Command
-
-  $commandText = Format-Command `
-    -FilePath "pwsh" `
-    -CommandArguments @("-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", $encodedCommand)
-
-  if ($DryRun)
-  {
-    Write-Host " DRY-RUN: $commandText" -ForegroundColor DarkGray
-
-    return [pscustomobject]@{
-      ExitCode = 0
-      Output = @()
-    }
-  }
-
-  $output = @(
-    & $pwsh.Source `
-      -NoLogo `
-      -NoProfile `
-      -NonInteractive `
-      -EncodedCommand $encodedCommand 2>&1
-  )
-
-  $exitCode = if ($null -ne $LASTEXITCODE)
-  { [int]$LASTEXITCODE 
-  } else
-  { 0 
-  }
-
-  if ($exitCode -ne 0 -and -not $AllowFailure)
-  {
-    $message = ($output | ForEach-Object { [string]$_ }) -join "`n"
-
-    throw @"
-Command failed with exit code ${exitCode}:
-$commandText
-
-Output:
-$message
-"@
-  }
-
-  return [pscustomobject]@{
-    ExitCode = $exitCode
-    Output = $output
-  }
+  return
 }
 
-function Get-MarkedJsonFromOutput
-{
-  param(
-    [object[]]$Output
-  )
-
-  $lines = @(
-    $Output |
-      ForEach-Object { [string]$_ }
-  )
-
-  $beginIndex = -1
-  $endIndex = -1
-
-  for ($i = 0; $i -lt $lines.Count; $i++)
-  {
-    if ($lines[$i] -eq "@@PSC_JSON_BEGIN@@")
-    {
-      $beginIndex = $i
-      continue
-    }
-
-    if ($lines[$i] -eq "@@PSC_JSON_END@@")
-    {
-      $endIndex = $i
-      break
-    }
-  }
-
-  if ($beginIndex -lt 0 -or $endIndex -lt 0 -or $endIndex -le $beginIndex)
-  {
-    return ""
-  }
-
-  return @(
-    $lines[($beginIndex + 1)..($endIndex - 1)] |
-      Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
-  ) -join "`n"
-}
-
-function Invoke-PscJson
-{
-  param(
-    [Parameter(Mandatory = $true)]
-    [string]$PscExpression,
-
-    [switch]$AllowFailure
-  )
-
-  $command = @"
-`$ErrorActionPreference = 'Stop'
-Set-StrictMode -Off
-Import-Module PSCompletions -Force -ErrorAction Stop
-`$result = @($PscExpression)
-`$json = `$result | ConvertTo-Json -Depth 50 -Compress
-'@@PSC_JSON_BEGIN@@'
-`$json
-'@@PSC_JSON_END@@'
-"@
-
-  $result = Invoke-CleanPwsh -Command $command -AllowFailure:$AllowFailure
-
-  if ($null -eq $result -or $result.ExitCode -ne 0)
-  {
-    return $null
-  }
-
-  $jsonText = Get-MarkedJsonFromOutput -Output $result.Output
-
-  if ([string]::IsNullOrWhiteSpace($jsonText))
-  {
-    return @()
-  }
-
-  try
-  {
-    return @($jsonText | ConvertFrom-Json)
-  } catch
-  {
-    $rawOutput = ($result.Output | ForEach-Object { [string]$_ }) -join "`n"
-
-    throw @"
-Failed to parse PSCompletions JSON output.
-
-Extracted JSON:
-$jsonText
-
-Raw output:
-$rawOutput
-
-Original error:
-$($_.Exception.Message)
-"@
-  }
-}
-
-function Invoke-PscAdd
-{
-  param(
-    [Parameter(Mandatory = $true)]
-    [string]$Completion,
-
-    [string]$Alias = "",
-
-    [switch]$AllowFailure
-  )
-
-  $completionLiteral = $Completion.Replace("'", "''")
-  $aliasLiteral = $Alias.Replace("'", "''")
-
-  if ([string]::IsNullOrWhiteSpace($Alias) -or $Alias -eq $Completion)
-  {
-    $pscExpression = "psc add '$completionLiteral'"
-  } else
-  {
-    $pscExpression = "psc add '$completionLiteral' '$aliasLiteral'"
-  }
-
-  $command = @"
-`$ErrorActionPreference = 'Stop'
-Set-StrictMode -Off
-Import-Module PSCompletions -Force -ErrorAction Stop
-$pscExpression
-"@
-
-  $result = Invoke-CleanPwsh -Command $command -AllowFailure:$AllowFailure
-
-  if ($null -eq $result)
-  {
-    return 1
-  }
-
-  return [int]$result.ExitCode
-}
-
-function Test-PSCompletionsAvailable
-{
-  $command = @"
-`$ErrorActionPreference = 'Stop'
-Set-StrictMode -Off
-Import-Module PSCompletions -Force -ErrorAction Stop
-
-if (-not (Get-Command psc -ErrorAction SilentlyContinue)) {
-  throw 'psc command is not available after importing PSCompletions.'
-}
-"@
-
-  Invoke-CleanPwsh -Command $command | Out-Null
-}
-
-function Get-InstalledCompletionKeys
-{
-  $installed = @{}
-
-  $rawItems = @(Invoke-PscJson -PscExpression "psc list")
-
-  foreach ($entry in $rawItems)
-  {
-    if ($null -eq $entry)
-    {
-      continue
-    }
-
-    if (
-      $entry.PSObject.Properties["Completion"] -and
-      $entry.PSObject.Properties["Alias"]
-    )
-    {
-      $completion = [string]$entry.Completion
-      $alias = [string]$entry.Alias
-
-      if (
-        -not [string]::IsNullOrWhiteSpace($completion) -and
-        -not [string]::IsNullOrWhiteSpace($alias)
-      )
-      {
-        $installed["$completion|$alias"] = $true
-        $installed[$completion] = $true
-      }
-
-      continue
-    }
-
-    $text = [string]$entry
-
-    if ([string]::IsNullOrWhiteSpace($text))
-    {
-      continue
-    }
-
-    if ($text -match '^\s*Completion\s+Alias\s*$')
-    {
-      continue
-    }
-
-    if ($text -match '^\s*-+\s+-+\s*$')
-    {
-      continue
-    }
-
-    if ($text -match '^\s*(\S+)\s+(\S+)\s*$')
-    {
-      $completion = [string]$matches[1]
-      $alias = [string]$matches[2]
-
-      $installed["$completion|$alias"] = $true
-      $installed[$completion] = $true
-    }
-  }
-
-  return $installed
-}
-
-function Resolve-CompletionsFromManifest
-{
-  if ($Completions.Count -gt 0)
-  {
-    return @($Completions)
-  }
-
-  $repoRoot = Get-RepoRoot -StartPath $bootstrapRoot
-
-  if ([string]::IsNullOrWhiteSpace($Manifest))
-  {
-    $Manifest = Join-Path $repoRoot "manifests\windows.packages.json"
-  }
-
-  $manifestPath = [System.IO.Path]::GetFullPath($Manifest)
-
-  if (-not (Test-Path -LiteralPath $manifestPath))
-  {
-    throw "Windows package manifest not found: $manifestPath"
-  }
-
-  $manifestObject = Get-Content $manifestPath -Raw | ConvertFrom-Json -Depth 50
-
-  if (-not $manifestObject.PSObject.Properties["powershellCompletions"])
-  {
-    return @()
-  }
-
-  return @($manifestObject.powershellCompletions)
-}
-
-function Normalize-CompletionItem
-{
-  param([object]$CompletionItem)
-
-  $completion = [string](Get-PropertyValue -Object $CompletionItem -Name "completion" -Fallback "")
-  $alias = [string](Get-PropertyValue -Object $CompletionItem -Name "alias" -Fallback $completion)
-
-  if ([string]::IsNullOrWhiteSpace($completion))
-  {
-    return $null
-  }
-
-  if ([string]::IsNullOrWhiteSpace($alias))
-  {
-    $alias = $completion
-  }
-
-  return [pscustomobject]@{
-    Completion = $completion
-    Alias = $alias
-  }
-}
-
-function Add-PSCompletion
-{
-  param(
-    [Parameter(Mandatory = $true)]
-    [object]$CompletionItem,
-
-    [hashtable]$InstalledKeys
-  )
-
-  $completion = [string]$CompletionItem.Completion
-  $alias = [string]$CompletionItem.Alias
-  $exactKey = "$completion|$alias"
-
-  if (-not $Force -and ($InstalledKeys.ContainsKey($exactKey) -or $InstalledKeys.ContainsKey($completion)))
-  {
-    Write-TaskOk "$completion already added"
-
-    return [pscustomobject]@{
-      Name = $completion
-      Status = "skipped"
-    }
-  }
-
-  if ($alias -ne $completion)
-  {
-    $exitCode = Invoke-PscAdd `
-      -Completion $completion `
-      -Alias $alias `
-      -AllowFailure
-
-    if ($exitCode -eq 0)
-    {
-      return [pscustomobject]@{
-        Name = $completion
-        Status = "added"
-      }
-    }
-
-    Write-TaskWarn "psc add $completion $alias failed; retrying with psc add $completion"
-  }
-
-  Invoke-PscAdd -Completion $completion | Out-Null
-
-  return [pscustomobject]@{
-    Name = $completion
-    Status = "added"
-  }
-}
-
-# Resolve completion plan.
-
-$completionItems = @(
-  Resolve-CompletionsFromManifest |
-    ForEach-Object { Normalize-CompletionItem -CompletionItem $_ } |
-    Where-Object { $null -ne $_ } |
-    Sort-Object Completion, Alias
-)
-
-if ($completionItems.Count -eq 0)
-{
-  Write-TaskWarn "No PowerShell completions declared."
-  exit 0
-}
-
-# Verify PSCompletions in a clean process.
-
-Test-PSCompletionsAvailable
-
-# Add completions.
-
-Write-TaskStep "Adding PowerShell Completions ($($completionItems.Count) declared)"
-
-$installedKeys = Get-InstalledCompletionKeys
-$results = @()
+$inventory = Invoke-CleanPwsh @('list')
 $failed = @()
-
-foreach ($completionItem in $completionItems)
+$changed = 0
+foreach ($item in $items)
 {
   try
   {
-    $result = Add-PSCompletion `
-      -CompletionItem $completionItem `
-      -InstalledKeys $installedKeys
-
-    $results += $result
-
-    if ($result.Status -eq "added")
+    if (Add-PSCompletion $item $inventory)
     {
-      $installedKeys["$($completionItem.Completion)|$($completionItem.Alias)"] = $true
-      $installedKeys[$completionItem.Completion] = $true
-      Write-TaskOk "$($completionItem.Completion) added"
+      $changed++
+      Write-Host "Updated $($item.completion)"
     }
-  } catch
+  }
+  catch
   {
-    Write-TaskWarn "Failed to add $($completionItem.Completion): $($_.Exception.Message)"
-
-    $failed += [pscustomobject]@{
-      Name = [string]$completionItem.Completion
-      Error = $_.Exception.Message
-    }
+    $failed += $item.completion
+    Write-Warning "Failed to add $($item.completion): $($_.Exception.Message)"
   }
 }
 
-# Summary.
-
-$addedCount = @($results | Where-Object { $_.Status -eq "added" }).Count
-$skippedCount = @($results | Where-Object { $_.Status -eq "skipped" }).Count
-
-Write-Host ""
-Write-Host "─────────────────────────────────" -ForegroundColor DarkGray
-Write-TaskOk "Added   : $addedCount"
-Write-Host " · Skipped : $skippedCount (already present)" -ForegroundColor DarkGray
-
-if ($failed.Count -gt 0)
-{
-  Write-Host ""
-  Write-TaskWarn "Failed to add $($failed.Count) completion(s):"
-
-  foreach ($item in $failed)
-  {
-    Write-TaskWarn " · $($item.Name): $($item.Error)"
-  }
-
-  exit 1
-}
+if ($failed.Count) { throw "Failed to restore PowerShell completions: $($failed -join ', ')" }
+Write-Host "Updated $changed completion(s), skipped $($items.Count - $changed) already present."

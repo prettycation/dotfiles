@@ -30,6 +30,15 @@ require("lazy").setup({
     {{- else }}
     { import = "plugins.init" },
     {{- end }}
+    {{- if eq .chezmoi.os "windows" }}
+    -- config.autocmds owns BufWritePost, including the picker's explicit --watch.
+    {
+      "xvzc/chezmoi.nvim",
+      optional = true,
+      init = function() end,
+      opts = { edit = { ignore_patterns = { ".*" } } },
+    },
+    {{- end }}
   },
   defaults = {
     -- By default, only LazyVim plugins will be lazy-loaded. Your custom plugins will load during startup.

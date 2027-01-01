@@ -133,25 +133,218 @@ this order.
 1. If `current_path` is present, it selects a path under the app's `current`
    directory. An empty string selects the directory itself.
 2. Otherwise, the hook matches `target_base` against the end of a link target
-   recorded in `@abgox.abyss.json`. If the installed manifest declares a link,
-   an empty or unmatched `target_base` causes the hook to skip the mapping.
+   recorded in `@abgox.abyss.json`. A declared link requires a valid record
+   and exactly one matching target. Missing or ambiguous matches block deployment.
 3. For an app without a link, `target_base` is relative to the app's existing
-   persist directory. Omit it to use that directory itself.
+   persist directory. Omit it to use that directory itself. This also applies
+   to an Abyss v2 record with no `links` field, such as InputTip, when the
+   installed manifest declares neither `link` nor `abyss.link`.
 
 Set `ignore_path` for files or directories that would otherwise be applied
 directly through a Scoop-managed link. If a target or cache path is unexpected,
 see [Scoop deployment troubleshooting](troubleshooting.md#scoop-deployment-paths).
 
-The [Windows Scoop deployment hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
-copies the mapped files. Review the scope of the apply before running it.
-A file-only apply excludes the hook and bypasses this deployment workflow.
+The [full hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
+and [targeted command](../scripts/windows/deploy-scoop.ps1) use the same
+mappings and write policies. A file-only `chezmoi apply` skips the hook.
+From the repository root in PowerShell 7, preview and deploy a single file
+without running other hooks, installing packages or updating manifests.
 
-The hook uses `SCOOP` from the current process or defaults to `~/scoop`.
-It stores its cache in `$XDG_STATE_HOME/chezmoi/scoop-deploy-state.json`.
-Check both variables in the shell running chezmoi. If `XDG_STATE_HOME` is
-empty or relative, the cache path can resolve inside the working directory.
-For a shared template used by a mapped file, list its source-relative path
-in `template_dependencies` so a change invalidates the cached render.
+```powershell
+$deploy = './scripts/windows/deploy-scoop.ps1'
+$source = '.chezmoitemplates/windows/windows-apps/wiri/config/binds.kdl'
+& $deploy -Source $source -Preview
+& $deploy -Source $source
+& $deploy -App Wiri -Preview
+& $deploy -All -Preview
+```
+
+`-Source` accepts absolute paths or paths relative to `home/`. It selects the
+mapped file and templates that list the source in `template_dependencies`.
+`-App` accepts `name` or `scoop_app`. Use `-All` for every active mapping.
+Excluded, paused, unknown or ambiguous paths never widen the request.
+Preview lists each destination, scope, action and reason without writing
+targets or state. Exit codes are 0 for success, 1 for failure and 2 for
+pending work. Failures take precedence. A full run skips uninstalled apps.
+It saves successful results even if a different file fails.
+
+The resolver checks absolute Process, User and Machine settings in that
+order. For `SCOOP` and `SCOOP_GLOBAL` the first configured root with an
+`apps` directory wins. Without an absolute setting the defaults are
+`~/scoop` and `$env:ProgramData/scoop`. For `XDG_STATE_HOME` the first
+absolute setting wins even if the directory is new. It defaults to
+`~/.local/state`. Preview identifies the selected scope and reports differing
+settings. A valid but outdated override can be corrected for the current
+shell. See [troubleshooting](troubleshooting.md#scoop-deployment-paths).
+
+An installation needs a valid `current` directory and matching manifest and
+install records. User installations take precedence over global ones.
+Declared abyss links require exactly one matching record of the expected
+type under the installation's persist tree. Static files copy byte for byte.
+Templates use `target_encoding`. Unchanged bytes are left alone. `-Force`
+or `CHEZMOI_SCOOP_FORCE=1` bypasses ordinary cache hits while preserving
+merge and private-input checks. A missing merge policy leaves its file pending.
+
+The Windows Weasel mapping targets `Rime.Weasel.nightly` and shares its
+Rime source with Linux. It copies the top-level and dictionary YAML files,
+the Lua modules listed in `includes` and `lua/simplehttp.dll`. Add new Windows
+modules to that list explicitly. Local Lua files and the Linux `.so` stay out.
+
+Under the selected state directory, `chezmoi/scoop-deploy-state.json` is
+a disposable render cache. Version 1 entries are rechecked on first use.
+Keep `chezmoi/scoop-merge-baselines.json` separately. Removing it loses
+accepted decisions. Concurrent jobs serialize reads and updates. An app or
+full run prunes obsolete cache entries without deleting deployed files.
+
+Declare private template inputs in `private_inputs`. Only explicit
+`-RefreshPrivate` with `-Source` or `-App` can render them, and only for a
+user installation. Refresh after changing a secret or reinitializing the
+personal profile. Missing inputs leave the existing output alone. Preview,
+ordinary saves and full runs never retrieve private inputs from the vault.
+
+```powershell
+& $deploy -Source dot_espanso/match/account.yml.tmpl -RefreshPrivate
+```
+
+### Saving from Neovim on Windows
+
+Apply the Neovim configuration and restart Neovim after changing Scoop
+mappings. The Windows [save handler](../home/.chezmoitemplates/windows/windows-apps/chezmoi-save.lua.tmpl)
+replaces the LazyVim watcher. Each write checks the actual path, including
+after `:saveas`. Before recording an ordinary save, the handler checks
+`chezmoi managed` with secrets and external refreshes disabled. It skips
+sources ignored on this platform and clears their old retry entries.
+Before a file-only apply through `chezmoi.nvim`, the handler checks managed
+templates with `chezmoi cat --skip-secrets`. If chezmoi skips a template
+because it needs a secret, even through an include, the save stays
+`pending` and the destination stays untouched. An empty render is valid.
+SSH and private Mihomo templates need a manual apply with the vault unlocked.
+Saving a mapped source or declared dependency runs only `-Source`. The
+command checks the current mapping, installation and merge policy again.
+
+Rapid saves to the same path coalesce. Different paths run in sequence.
+On exit Neovim waits up to five seconds for the queue. Run
+`:ChezmoiSaveStatus` in the current or next session to see unconfirmed
+(`pending`) and failed saves. The status stores the source-relative path
+and outcome under Neovim's state directory. It omits file contents and
+child process output. A timeout leaves the saved source intact.
+
+To investigate, use the reported path in a preview. Resolve any conflict
+or exit the running app, then save the file again to retry and clear its
+status on success. You can also retry just that source from the repository
+root. A manual command does not update Neovim's status.
+
+```powershell
+$source = '.chezmoitemplates/windows/windows-apps/wiri/config/binds.kdl'
+./scripts/windows/deploy-scoop.ps1 -Source $source -Preview
+./scripts/windows/deploy-scoop.ps1 -Source $source
+```
+
+For a private Scoop input, use the explicit refresh above. For an ordinary
+source, inspect the target with `chezmoi diff --source-path <source-file>`
+and apply only that file with `chezmoi apply --source-path <source-file>`.
+
+### Flow Launcher and Windhawk
+
+The `merge` patterns in each mapping match output paths. Each setting or
+group has two accepted fingerprints, one for the repository and one for
+the destination. A local edit alone stays local. An independent repository
+edit updates just its group. If both sides changed the same group to
+different values, deployment keeps the local value and lists that group
+as pending. Other groups can still be applied.
+
+With no baseline, an existing file keeps all differences pending, including
+missing keys. Dropping the last managed group leaves an empty baseline.
+If the file still exists, deployment can then add a new group automatically
+when all its keys are absent locally.
+
+Use the names from preview to accept individual differences.
+Either decision persists until another edit. The command still checks the
+rest of that file. Preview a decision by adding `-Preview`.
+
+```powershell
+$flow = '.chezmoitemplates/windows/windows-apps/flow-launcher/Settings/Settings.json.tmpl'
+& $deploy -Source $flow -Preview
+& $deploy -Source $flow -KeepLocal Hotkey -ApplyRepository CustomBrowser
+$mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-taskbar-styler.ini.tmpl'
+& $deploy -Source $mod -ApplyRepository 'Settings.controlStyles[0]'
+```
+
+- **Flow Launcher** can initialize absent files on first use. Once a baseline
+  exists, deleting a file locally keeps it absent, even if a runtime becomes
+  available or the repository drops the last managed group. To restore all
+  managed settings for that file, preview
+  `& $deploy -Source $flow -ApplyRepository '*' -Preview`, then repeat
+  without `-Preview`. A partial decision cannot recreate a deleted file.
+  Exit Flow completely and rerun the file command if it reports a running instance.
+  Flow saves on exit, so the retry reads that final version. Shortcut fields
+  are independent. Each browser or explorer list travels with its selected
+  index. Arrays retain their order. The plugin map uses IDs and manages
+  keywords, priority, search delay and the two disabled flags. Existing
+  version information, window placement, counters, history, credentials
+  and unknown local fields stay local. Only an explicit private refresh can
+  update the GitHub plugin token.
+
+  Flow's main settings keep working Python and Node paths. For each missing
+  or stale local path, deployment checks the user installation and then the
+  global installation for `python312/current/pythonw.exe` or
+  `nodejs-lts/current/node.exe`. A missing runtime leaves that field alone.
+  Deployment rechecks both choices on each run and includes only a fingerprint
+  in the cache. After installing a runtime, exit Flow and rerun
+  `& $deploy -Source $flow`.
+- **Windhawk** requires an existing UTF-16LE mod INI and an installed DLL.
+  It manages `Mod.Disabled` and declared `[Settings]` keys. Each indexed
+  style target and all its local styles form a group. Adding a local style
+  conflicts with a repository change to a different target. If both sides
+  switch to the same target and all managed styles agree, deployment
+  accepts the change without rewriting the INI. Accepting the repository
+  updates only declared keys and explicit removals. Local-only styles,
+  the installed DLL, architecture and version stay local. Full runs skip
+  missing or invalid local mods. Targeted runs report them as pending.
+  A malformed repository INI fails either run.
+  Only settings changes update `SettingsChangeTime`.
+  A locked or changing destination is retried up to three times. Retry
+  the same command after the app finishes writing.
+
+Omitting a field from the repository stops managing it. An empty value
+remains a value. For an intentional deletion, omit the field and list it
+under `remove_settings` in the mapping, keyed by output path. Use dotted
+JSON field names for Flow and keys relative to `[Settings]` for Windhawk.
+Adding a style to `remove_settings` counts as a repository change even
+if the repository stopped managing that style in an earlier deployment.
+Local edits to the same style group still trigger a conflict if the
+proposed result differs from the local settings.
+
+Taskbar Styler stops at the first missing or empty entry in each list.
+This applies to `controlStyles[n].target`, each target's `styles[n]`,
+`styleConstants[n]` and `themeResourceVariables[n]`. Preview and deployment
+check the proposed INI, including local-only entries. If a gap would hide
+a previously readable or newly added entry, the responsible group stays
+pending and keeps its previous baseline, even with `-ApplyRepository`.
+If a local target is already missing or empty, new styles for that target
+or later targets wait until the gap is filled. Adding a style alone leaves
+the gap untouched. Restoring the target in the same deployment lets the
+new styles apply immediately.
+Independent changes and safe trailing deletions can still proceed.
+
+To disable a middle entry, keep its key in the template with `//` as the
+value, for example `controlStyles[1].target=//` or
+`controlStyles[0].styles[1]=//`. Remove that key from `remove_settings`.
+
+**Upgrading from `3136f70` with custom removal rules.** The first
+deployment can reapply removals you previously declined with `-KeepLocal`.
+Before deploying, preview each affected file with
+`& $deploy -Source $mod -Preview`. To keep those local values, pass all
+affected groups for that file together, for example
+`& $deploy -Source $mod -KeepLocal 'Settings.controlStyles[0]','Settings.controlStyles[1]'`.
+The shipped mappings have no removal rules.
+
+For example, a Flow mapping can include the following declaration.
+
+```yaml
+remove_settings:
+  Settings/Settings.json: [PreviewHotkey]
+```
 
 ### btop on Windows
 
@@ -179,11 +372,8 @@ the global logic twice. The mapping leaves client settings and TUN controls
 alone. It does not reload Clash Verge Rev.
 
 Use a personal Windows profile with PowerShell 7 and a per-user abyss
-installation. Set `SCOOP` if the installation is outside `~/scoop`, and set
-`XDG_STATE_HOME` for the hook's cache. The shared Scoop hook resolves the
-destination from the Scoop link record or the application's persist
-directory. It can also select a global installation. Before deploying
-private rules, check that the target belongs to your user account.
+installation. Check the selected user destination with `-Preview` before
+refreshing the private rules.
 
 Create one personal Bitwarden Secure Note named `clash-verge-private-rules`.
 Put a JSON object in its Notes field. Replace these examples with your rules.
@@ -217,24 +407,19 @@ rendered file to the owner on POSIX systems.
 
 Use the same Bitwarden account for chezmoi and the CLI. If the generated
 configuration selects `rbw`, set `bitwarden.command` to `bw` for this workflow.
-Unlock the CLI as described above. In the same shell, keep `BW_SESSION`
-available, set `BW_NOINTERACTION=true`, run `bw sync` and review the scope
-of `chezmoi apply`. If the template cannot read the note or validate its
-fields, rendering stops before the script is written. Clash runs last so
-the other apps can deploy first. A render error still fails the hook and
-prevents its cache update. The hook can create parent directories before
-rendering and writes directly to the target file after rendering.
+After unlocking the CLI as described above, keep `BW_SESSION` available
+in the same shell. Run `bw sync` and refresh just this file.
 
-The Clash mapping in `scoop.yaml` lists the shared rules template under
-`template_dependencies`. The hook hashes the entry template and its listed
-dependencies. A cache hit skips rendering and the Bitwarden lookup. Unlock
-the vault for the first run after upgrading, a cache miss, or a change to
-either template. Identical output leaves the target file untouched.
+```powershell
+$rules = '.chezmoitemplates/private-rules.json.tmpl'
+& $deploy -Source $rules -Preview
+& $deploy -Source $rules -RefreshPrivate
+```
 
-Changes to the Bitwarden note alone do not invalidate the cache. After
-`bw sync`, the next cache miss picks up the updated rules. The existing
-`CHEZMOI_SCOOP_FORCE=1` option rewrites **all** Scoop mappings and can
-overwrite local changes.
+This dependency selects only Clash's `profiles/Script.js` in Scoop.
+Mihomo keeps its own profile and vault checks under chezmoi. Changing the
+note alone cannot invalidate a cache hit. Refresh explicitly after a note
+change. Invalid rules fail rendering before the existing script is touched.
 
 The rendered script and the YAML files generated by Clash Verge Rev can
 contain the rules in plain text. Keep them and any backups out of Git.

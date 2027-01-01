@@ -12,17 +12,42 @@ Windows packages are declared in:
 manifests/windows.packages.json
 ```
 
-The Scoop exporter combines `scoop export` with the group definitions and
-package overrides in `home/.chezmoidata/windows/scoop.packages.yaml`. It
-uses the installed buckets and packages, so a package listed in YAML may be
-absent from the exported JSON on a machine where it is missing. The separate
-PowerShell completions hook reads `psc list` and updates
-`powershellCompletions` in the same manifest.
+Edit [scoop.packages.yaml](../home/.chezmoidata/windows/scoop.packages.yaml)
+to change the shared Scoop inventory. The exporter builds `scoopGroups` and
+`scoopBuckets` from the declarations alone. It orders groups by prompt order,
+install priority and ID, sorts bucket aliases and keeps package order within
+each bucket. Empty groups are omitted. Uninstalling Zed locally, for example,
+leaves `zed/zed-loc` in the optional `editor-gui-zed` group.
 
-The exporter omits `main` from `scoopBuckets` but keeps its packages in
-`scoopGroups`. The `bootstrap-core-cli` group includes Git and PowerShell 7.
-[Install both first](windows-bootstrap.md#prerequisites) because the bootstrap
+Declare each package in one group. Add its approved HTTPS repository to
+`scoopClassification.buckets` before enabling automatic installation. The
+built-in `main` maps to ScoopInstaller/Main and stays out of `scoopBuckets`.
+The `bootstrap-core-cli` group includes Git and PowerShell 7.
+[Install both first](windows-bootstrap.md#prerequisites) because bootstrap
 uses them before processing that group.
+
+To compare this machine with the checked-in manifest, run this command
+from the repository root in PowerShell 7.
+
+```powershell
+./scripts/windows/compare-scoop.ps1
+```
+
+It reads `scoop export` and reports local additions and missing packages,
+including optional and manual entries. It never edits the manifest or adds
+packages to `misc-lab`. Review differences before editing YAML.
+
+The PowerShell completions hook reads `psc list --json` through the
+PSCompletions module on version 8 and later. Older versions can return
+objects or a two-column `Completion Alias` table. Each entry in
+`powershellCompletions` stores one alias as a string or multiple aliases
+as an array of strings. A multi-word alias stays a single string.
+An empty, failed or invalid export leaves the manifest unchanged.
+
+Both writers validate their input, lock the
+read-modify-write operation and replace the file atomically. Each preserves
+the other's sections and any unrelated fields. Only the Scoop sections
+are independent of local inventory.
 
 ### Scoop package group selection
 
@@ -82,15 +107,17 @@ The bootstrap accepts `-SkipMise`, `-SkipCargo`, `-SkipPSCompletions` and
 
 Only `cargo.packages.json` and `windows.packages.json` are updated by the
 Windows hooks. After the first applicable apply, `run_onchange` compares
-the rendered script with its last run. Installing a crate or changing
-`psc list` alone does not trigger the Cargo or PowerShell completions hook.
+the rendered script with its last run. The completions hook tracks the
+inventory reader and manifest writer. Installing a crate or changing the
+local completion list alone does not trigger either hook.
 
 ## Generated manifest hooks
 
 The Windows export hooks run on apply when their rendered script changes
-and the required tools are available. The Scoop hook includes a three-day
-time marker, so a later apply can refresh the inventory even without a YAML
-change. The hooks live under:
+and the required tools are available. The Scoop hook tracks the declarations
+and its PowerShell helpers. It needs PowerShell 7 and has no scheduled
+refresh or dependency on the local Scoop installation. The hooks live under
+the following directory.
 
 ```text
 home/.chezmoiscripts/windows/export/
@@ -101,7 +128,7 @@ home/.chezmoiscripts/windows/export/
 
 On Arch, `home/.chezmoiscripts/linux/run_onchange_after_convert-paru-export.sh.tmpl`
 uses the local package inventory and `home/.chezmoidata/linux/paru.packages.yaml`
-to update `manifests/linux.arch.packages.json`. It also uses a three-day marker.
+to update `manifests/linux.arch.packages.json`. It uses a three-day marker.
 
 Review generated diffs before committing. Keep classification changes in the
 corresponding YAML. The Debian and Ubuntu manifests, Windows runtimes and

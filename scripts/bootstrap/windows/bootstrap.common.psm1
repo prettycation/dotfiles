@@ -390,11 +390,7 @@ function Get-ScoopPackageInfo
     [string]$Bucket = "main"
   )
 
-  $packageRef = if ($Bucket -and $Bucket -ne "main")
-  { "$Bucket/$App" 
-  } else
-  { $App 
-  }
+  $packageRef = "$Bucket/$App"
 
   # 关键修复：
   # 先拿完整文本，再统一解析，避免 PowerShell 格式化输出逐项枚举造成字段丢失。
@@ -501,7 +497,7 @@ function Install-ScoopApp
     .SYNOPSIS
         安装单个 Scoop 包（幂等），并返回结构化安装结果。
     .DESCRIPTION
-        对已安装包直接跳过；对非 main bucket 自动使用 bucket/package 形式安装。
+        跳过已安装的包。始终指定 bucket/package，避免从其他同名来源安装。
         同时复用 `scoop info` 的结果，返回 Suggestions / Notes 供调用方汇总。
     #>
   [CmdletBinding()]
