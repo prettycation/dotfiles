@@ -52,22 +52,28 @@ function Get-ModSettingGroup($Key) {
     return "Settings.$name"
 }
 
-function Get-TaskbarSequenceConflicts($Local, $After, $Prefix, $Suffix = '') {
+function Get-TaskbarSequenceLength($Settings, $Prefix, $Suffix = '') {
+    $length = 0
+    while ($Settings["$Prefix[$length]$Suffix"]) { $length++ }
+    return $length
+}
+
+function Get-TaskbarSequenceConflicts($Local, $After, $Prefix, $Suffix = '', $Required = @{}) {
     # The reader stops at the first empty slot. Find how far it can reach
     # if we keep every proposed deletion local. Comments occupy a slot.
-    $localEnd = 0
-    while ($Local["$Prefix[$localEnd]$Suffix"]) { $localEnd++ }
+    $localEnd = Get-TaskbarSequenceLength $Local $Prefix $Suffix
     $limit = $localEnd
     while ($Local["$Prefix[$limit]$Suffix"] -or $After["$Prefix[$limit]$Suffix"]) { $limit++ }
 
-    # Protect previously readable entries and additions. Beyond a gap that
-    # neither side fills, only the new entries themselves need to wait.
+    # An existing entry past a local gap can stay hidden unless a new
+    # style needs its target. Leave the local gap itself alone.
     $last = -1
     $pattern = '^' + [regex]::Escape($Prefix) + '\[(0|[1-9][0-9]*)\]' + [regex]::Escape($Suffix) + '$'
     foreach ($key in $After.psbase.Keys) {
         if (-not $After[$key] -or $key -notmatch $pattern) { continue }
         $index = $Matches[1] -as [int]
-        if ($null -eq $index -or ($index -ge $localEnd -and $Local[$key])) { continue }
+        if ($null -eq $index) { continue }
+        if ($index -ge $localEnd -and $Local[$key] -and -not $Required[$key]) { continue }
         if ($index -ge $limit) { $key }
         elseif ($index -gt $last) { $last = $index }
     }
@@ -85,15 +91,22 @@ function Get-BlockedTaskbarGroups($Document, $Writes) {
 
     # A blocked style keeps its entire group local, including the target.
     # Check those first so the outer list sees the targets we will write.
+    $requiredTargets = @{}
     foreach ($group in $Writes.psbase.Keys) {
         if ($group -notmatch '^Settings\.(controlStyles\[(0|[1-9][0-9]*)\])$') { continue }
-        $name = $Matches[1]
-        if (Get-TaskbarSequenceConflicts $local $after "$name.styles") {
+        $target = "$($Matches[1]).target"
+        $styles = "$($Matches[1]).styles"
+        # A reachable addition must fill the first empty local style slot.
+        $firstEmpty = Get-TaskbarSequenceLength $local $styles
+        $addsStyle = $after["$styles[$firstEmpty]"]
+        if (($addsStyle -and -not $after[$target]) -or (Get-TaskbarSequenceConflicts $local $after $styles)) {
             $group
-            $after["$name.target"] = $local["$name.target"]
+            $after[$target] = $local[$target]
+        } elseif ($addsStyle) {
+            $requiredTargets[$target] = $true
         }
     }
-    foreach ($key in Get-TaskbarSequenceConflicts $local $after 'controlStyles' '.target') {
+    foreach ($key in Get-TaskbarSequenceConflicts $local $after 'controlStyles' '.target' -Required $requiredTargets) {
         Get-ModSettingGroup $key
     }
     foreach ($list in 'styleConstants', 'themeResourceVariables') {

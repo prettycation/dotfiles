@@ -321,6 +321,10 @@ This applies to `controlStyles[n].target`, each target's `styles[n]`,
 check the proposed INI, including local-only entries. If a gap would hide
 a previously readable or newly added entry, the responsible group stays
 pending and keeps its previous baseline, even with `-ApplyRepository`.
+If a local target is already missing or empty, new styles for that target
+or later targets wait until the gap is filled. Adding a style alone leaves
+the gap untouched. Restoring the target in the same deployment lets the
+new styles apply immediately.
 Independent changes and safe trailing deletions can still proceed.
 
 To disable a middle entry, keep its key in the template with `//` as the
