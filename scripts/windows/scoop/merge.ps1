@@ -33,7 +33,18 @@ function Get-GroupHash($Values) {
     return Get-TextHash (ConvertTo-Json -InputObject (ConvertTo-CanonicalValue $Values) -Compress -Depth 90)
 }
 
-function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
+function Get-RepositoryHash($Pair, $ValuesHash) {
+    # A managed key with no value is an explicit removal. Keep existing
+    # fingerprints for value-only groups and ignore the order of removals.
+    if ($Pair.Managed.Count -eq $Pair.Repository.psbase.Count) { return $ValuesHash }
+    $removed = @{}
+    foreach ($key in $Pair.Managed) {
+        if (-not $Pair.Repository.Contains($key)) { $removed[$key] = $true }
+    }
+    return Get-GroupHash @($ValuesHash, $removed)
+}
+
+function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted, $HasBaseline) {
     $accepted = @{}
     $writes = [ordered]@{}
     $pending = [Collections.Generic.List[string]]::new()
@@ -51,7 +62,8 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
     }
     foreach ($name in $Groups.psbase.Keys) {
         $pair = $Groups[$name]
-        $repoHash = Get-GroupHash $pair.Repository
+        $valuesHash = Get-GroupHash $pair.Repository
+        $repoHash = Get-RepositoryHash $pair $valuesHash
         $old = $Previous[$name]
         if ($old -isnot [Collections.IDictionary] -or -not $old.repo -or -not $old.local) { $old = $null }
         $apply = $Initialize -or $name -in $ApplyRepository
@@ -62,7 +74,7 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
         }
 
         $localHash = Get-GroupHash $pair.Local
-        if ($name -in $KeepLocal -or $repoHash -ceq $localHash) {
+        if ($name -in $KeepLocal -or $valuesHash -ceq $localHash) {
             $accepted[$name] = @{ repo = $repoHash; local = $localHash }
             continue
         }
@@ -76,7 +88,7 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
         $afterHash = Get-GroupHash $after
         $converged = $old -and $afterHash -ceq $localHash
         $repoOnly = $old -and $localHash -ceq $old.local
-        $newGroup = $Previous.psbase.Count -and -not $Previous.Contains($name) -and -not $pair.Local.psbase.Count
+        $newGroup = $HasBaseline -and -not $Previous.Contains($name) -and -not $pair.Local.psbase.Count
         if ($apply -or $converged -or (-not $Deleted -and ($repoOnly -or $newGroup))) {
             if ($afterHash -cne $localHash) { $writes[$name] = $pair }
             $accepted[$name] = @{ repo = $repoHash; local = $afterHash }
@@ -116,7 +128,7 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
             } else {
                 $initialize = $isFlow -and -not $exists -and -not $hasBaseline
                 $deleted = $isFlow -and -not $exists -and $hasBaseline
-                $plan = Get-MergePlan $document.Groups $previous $initialize $deleted
+                $plan = Get-MergePlan $document.Groups $previous -Initialize $initialize -Deleted $deleted -HasBaseline $hasBaseline
                 if ($isFlow -and $Item.Output -eq 'Settings/Settings.json' -and
                     (-not $deleted -or $plan.Writes.psbase.Count)) {
                     $runtimePaths = Add-FlowRuntimes $document.Local['PluginSettings'] $plan.Writes

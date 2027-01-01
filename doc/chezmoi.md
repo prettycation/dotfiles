@@ -254,7 +254,11 @@ different values, deployment keeps the local value and lists that group
 as pending. Other groups can still be applied.
 
 With no baseline, an existing file keeps all differences pending, including
-missing keys. Use the names from preview to accept individual differences.
+missing keys. Dropping the last managed group leaves an empty baseline.
+If the file still exists, deployment can then add a new group automatically
+when all its keys are absent locally.
+
+Use the names from preview to accept individual differences.
 Either decision persists until another edit. The command still checks the
 rest of that file. Preview a decision by adding `-Preview`.
 
@@ -306,6 +310,11 @@ Omitting a field from the repository stops managing it. An empty value
 remains a value. For an intentional deletion, omit the field and list it
 under `remove_settings` in the mapping, keyed by output path. Use dotted
 JSON field names for Flow and keys relative to `[Settings]` for Windhawk.
+Adding a style to `remove_settings` counts as a repository change even
+if the repository stopped managing that style in an earlier deployment.
+Local edits to the same style group still trigger a conflict if the
+proposed result differs from the local settings.
+
 For example, a Flow mapping can include the following declaration.
 
 ```yaml
