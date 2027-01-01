@@ -1,3 +1,28 @@
+{{- /* Match the colors written by YASB's matugen/apply.ps1 after a wallpaper change. */ -}}
+{{- $yasb := env "YASB_CONFIG_HOME" | default (joinPath .chezmoi.destDir ".config" "yasb") -}}
+{{- $path := joinPath $yasb "matugen" "tacky-colors.txt" -}}
+{{- $roles := list "active" "inactive" "stack" "monocle" "floating" -}}
+{{- $palette := dict -}}
+{{- if stat $path -}}
+  {{- $lines := include $path | trimPrefix "\uFEFF" | trim | splitList "\n" -}}
+  {{- if eq (len $lines) (len $roles) -}}
+    {{- range $lines -}}
+      {{- $pair := splitList "=" . -}}
+      {{- $key := first $pair | trim -}}
+      {{- $color := last $pair | trim -}}
+      {{- if and (eq (len $pair) 2) (has $key $roles) (regexMatch "^#[0-9A-Fa-f]{6}$" $color) -}}
+        {{- $_ := set $palette $key $color -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A missing, partial or duplicate palette falls back as a unit. */ -}}
+{{- if ne (len $palette) (len $roles) -}}
+  {{- $palette = dict -}}
+{{- end -}}
+{{- $active := get $palette "active" -}}
+{{- $inactive := get $palette "inactive" -}}
+
 # watch_config_changes: Automatically reload borders whenever the config file is modified.
 watch_config_changes: True
 
@@ -80,11 +105,11 @@ global:
   #             end: [1.0, 0.0]
   #       NOTE: [0.0, 0.0] = top-left, [1.0, 1.0] = bottom-right
   active_color:
-    colors: ["#8752a3", "#cba6f7"]
+    colors: ["{{ $active | default "#8752a3" }}", "{{ $active | default "#cba6f7" }}"]
     direction: 45deg
 
   inactive_color:
-    colors: ["#30304f", "#363c69"]
+    colors: ["{{ $inactive | default "#30304f" }}", "{{ $inactive | default "#363c69" }}"]
     direction:
       start: [0.0, 1.0]
       end: [1.0, 0.0]
@@ -93,9 +118,9 @@ global:
   #   - active_color is used for komorebi's "Single" window kind
   #   - inactive_color is used for komorebi's "Unfocused" window kind
   # komorebi_colors:
-  #   stack_color: "#e762b7"
-  #   monocle_color: "#62e793"
-  #   floating_color: "#f5f5a5"
+  #   stack_color: "{{ get $palette "stack" | default "#e762b7" }}"
+  #   monocle_color: "{{ get $palette "monocle" | default "#62e793" }}"
+  #   floating_color: "{{ get $palette "floating" | default "#f5f5a5" }}"
   #   enabled: False
 
   # animations: Configure animation behavior for window borders
@@ -199,6 +224,12 @@ global:
 
 # Per-application configuration overrides
 window_rules:
+  - match: Class
+    name: "Zed::Window"
+    border_width: 7
+    enabled: True
+    follow_native_border: False
+
   - match: Class
     name: "Windows.UI.Core.CoreWindow"
     enabled: False

@@ -16,8 +16,8 @@ assertion stops the run with a nonzero exit code.
 
 | Suite | What it exercises |
 | --- | --- |
-| lazyvim | LazyVim news, managed settings and platform selection. |
-| tacky | Default gradients, static YAML changes and platform selection. |
+| lazyvim | LazyVim news, malformed JSON, managed settings and platform selection. |
+| tacky | Wallpaper palettes, fallback gradients, static YAML changes and platform selection. |
 | core | Temporary Scoop and Abyss metadata, hard links, cache invalidation, exclusions and encoding. |
 | flow | Repository JSON, simulated Flow process state, conflicts, local deletion, runtime detection and private refresh. |
 | windhawk | Repository INI files, style conflicts, no-op writes and index gaps. |

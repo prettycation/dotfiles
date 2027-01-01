@@ -100,6 +100,27 @@ profile. Many checked-in files are intentionally ignored depending on:
 The file list shown in repository documentation is therefore the source tree, not
 necessarily the exact target tree that will be applied on a given host.
 
+## LazyVim news and Tacky Borders colors
+
+[LazyVim](../home/dot_config/nvim/lazyvim.json.tmpl) records which news you have
+read in `~/.config/nvim/lazyvim.json`. The template keeps the local `news` map
+and generates the extras and version fields. On a new machine, LazyVim fills in
+the empty map on first use. If the file contains invalid JSON or an unexpected
+`news` value, rendering stops so you can repair the file before applying.
+
+On Windows, [Tacky Borders](../home/dot_config/tacky-borders/config.yaml.tmpl)
+uses the palette that YASB's wallpaper script writes to
+`~/.config/yasb/matugen/tacky-colors.txt`. If you set `YASB_CONFIG_HOME`,
+chezmoi looks under that directory instead. The palette must contain one
+`name=#RRGGBB` line for each of `active`, `inactive`, `stack`, `monocle` and
+`floating`. A missing or invalid palette selects the default colors as a group.
+The wallpaper script still updates colors live. Edit the template for other
+settings such as window rules and animations.
+
+After reading news or changing the wallpaper, preview either file with
+`chezmoi diff ~/.config/nvim/lazyvim.json` or
+`chezmoi diff ~/.config/tacky-borders/config.yaml`.
+
 ## Pausing configuration deployment
 
 Edit [deprecated.yaml](../home/.chezmoidata/deprecated.yaml) to keep an app's

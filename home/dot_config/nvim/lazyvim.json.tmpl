@@ -41,11 +41,30 @@
   {{- $extras = append $extras "lazyvim.plugins.extras.vscode" -}}
 {{- end -}}
 
+{{- /* LazyVim tracks which news each installation has read. */ -}}
+{{- $news := dict -}}
+{{- if stat .chezmoi.targetFile -}}
+  {{- $current := include .chezmoi.targetFile | trimPrefix "\uFEFF" | mustFromJson -}}
+  {{- if not (kindIs "map" $current) -}}
+    {{- fail "Expected a JSON object in the local lazyvim.json" -}}
+  {{- end -}}
+  {{- if hasKey $current "news" -}}
+    {{- $news = $current.news -}}
+    {{- if and (kindIs "slice" $news) (empty $news) -}}
+      {{- $news = dict -}}
+    {{- else if not (kindIs "map" $news) -}}
+      {{- fail "Expected a news object in the local lazyvim.json" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Match LazyVim's text-mode writes without a final newline. */ -}}
+{{- $eol := ternary "\r\n" "\n" (eq .chezmoi.os "windows") -}}
 {{- dict
   "extras" $extras
   "install_version" 8
-  "news" (dict "NEWS.md" "11866")
+  "news" $news
   "version" 8
-  | toPrettyJson
+  | toPrettyJson | trim | replace "\n" $eol
 -}}
 {{- /* vim: set filetype=json.chezmoitmpl: */ -}}
