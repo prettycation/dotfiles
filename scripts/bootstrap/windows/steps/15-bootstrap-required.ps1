@@ -12,7 +12,6 @@ Write-Step "Installing Required Scoop Groups"
 #   2. 跳过组内标记为 optional 的包。后续交互步骤不会再处理 required 组
 #   3. installMode = manual 的包不自动安装，只汇总提醒
 #   4. installMode = skip 的包直接跳过
-#   5. 如果当前不是 Core 版且 pwsh 命令在安装后才可用，则提示切换到 pwsh 后重跑
 
 $windowsPackages = $Context.WindowsPackages
 if ($null -eq $windowsPackages)
@@ -143,11 +142,7 @@ function Get-RequiredGroupPackageSpecs
       $requiresAdmin   = [bool](Get-ObjectPropValue -Object $packageOption -Name "requiresAdmin" -Fallback $false)
       $notes           = [string](Get-ObjectPropValue -Object $packageOption -Name "notes" -Fallback "")
 
-      $packageRef = if ($bucketName -and $bucketName -ne "main")
-      { "$bucketName/$packageName" 
-      } else
-      { $packageName 
-      }
+      $packageRef = "$bucketName/$packageName"
 
       $specs += [PSCustomObject]@{
         GroupId              = $Group.Id
@@ -186,9 +181,6 @@ foreach ($group in $requiredGroups)
     Write-Host ("      {0}" -f $group.Description) -ForegroundColor DarkGray
   }
 }
-
-$hadPwshBefore   = Test-CommandExists "pwsh"
-$runningInPwsh7  = ($PSVersionTable.PSEdition -eq "Core")
 
 # 以 PackageRef 去重，避免多个组重复安装同一个包。
 $plannedPackages = @{}
@@ -233,21 +225,8 @@ foreach ($group in $requiredGroups)
   }
 }
 
-# 完成必选组后重新加载 PATH，再检查 pwsh 命令是否可用。
+# 完成必选组后重新加载 PATH。
 Update-PathEnvironment
-
-$hasPwshAfter = Test-CommandExists "pwsh"
-
-if (-not $hadPwshBefore -and $hasPwshAfter -and -not $runningInPwsh7)
-{
-  Write-Host "`n============================================================" -ForegroundColor Green
-  Write-Host "  ✓  PowerShell 7 installed successfully!" -ForegroundColor Green
-  Write-Host "============================================================" -ForegroundColor Green
-  Write-Host ""
-  Write-Host "Please CLOSE this window and re-run bootstrap under PowerShell 7 (pwsh)." -ForegroundColor Cyan
-  Write-Host "This ensures later steps run in the intended shell environment." -ForegroundColor Gray
-  exit 0
-}
 
 if ($manualPackages.Count -gt 0)
 {

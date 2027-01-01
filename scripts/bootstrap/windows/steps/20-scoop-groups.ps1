@@ -251,11 +251,7 @@ function Get-GroupPackageSpecs
       $requiresAdmin = [bool](Get-ObjectPropValue -Object $override -Name "requiresAdmin" -Fallback $false)
       $notes = [string](Get-ObjectPropValue -Object $override -Name "notes" -Fallback "")
 
-      $packageRef = if ($bucketName -and $bucketName -ne "main")
-      { "$bucketName/$packageName" 
-      } else
-      { $packageName 
-      }
+      $packageRef = "$bucketName/$packageName"
 
       $specs += [PSCustomObject]@{
         GroupId         = $Group.Id

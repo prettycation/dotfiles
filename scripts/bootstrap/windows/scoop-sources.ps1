@@ -86,3 +86,21 @@ function Get-ScoopBucketInventory($Buckets, $Sources) {
     }
     return $inventory
 }
+
+function Get-InstalledScoopBuckets($Sources) {
+    $buckets = @(scoop bucket list)
+    $success = $?
+    # Scoop reports an empty bucket directory with exit code 2.
+    if ($LASTEXITCODE -eq 2 -and -not $buckets.Count) { return @{} }
+    if (-not $success -or $LASTEXITCODE -ne 0 -or -not $buckets.Count) {
+        throw "Could not read Scoop buckets. Check 'scoop bucket list' before retrying."
+    }
+    return Get-ScoopBucketInventory $buckets $Sources
+}
+
+function Get-BootstrapScoopState($Manifest) {
+    $sources = Get-ScoopSources $Manifest.scoopBuckets
+    $null = Get-ScoopPackageKeys $Manifest $sources
+    $installed = Get-InstalledScoopBuckets $sources
+    return [pscustomobject]@{ Sources = $sources; Installed = $installed }
+}

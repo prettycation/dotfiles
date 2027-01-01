@@ -66,26 +66,34 @@ Suggested manual checks:
 
 Write-OK "Scoop is available"
 
-# 6) 运行 scoop --version 检查本地命令
-try
+# 6) 即使从 ZIP 解压也需要 Git，先检查再写入 XDG 变量或配置 Scoop。
+$gitHelp = "Install Git in a non-admin shell with 'scoop install git', then reopen pwsh as Administrator and check 'git --version'."
+if (-not (Test-CommandExists "git"))
 {
-  scoop --version *> $null
-  Write-OK "Scoop command is functional"
-} catch
-{
-  Write-Warn "Scoop failed its version check."
-  throw "Scoop exists on PATH but failed to run correctly: $_"
+  throw "Git is required on PATH for Scoop buckets. $gitHelp"
 }
 
-# 7) Git 仅做提示，不强制
-if (Test-CommandExists "git")
+try
 {
-  Write-OK "Git is available"
-} else
+  git --version *> $null
+  if (-not $? -or $LASTEXITCODE -ne 0) { throw "git --version failed." }
+} catch
 {
-  Write-Warn "Git is not currently available on PATH."
-  Write-Warn "Scoop may need Git to add buckets before the required packages are installed."
+  throw "Git failed its version check. $gitHelp"
 }
+Write-OK "Git is available"
+
+scoop --version *> $null
+if (-not $? -or $LASTEXITCODE -ne 0)
+{
+  throw "Scoop failed its version check. Verify 'scoop --version' in this shell before retrying."
+}
+Write-OK "Scoop command is functional"
+
+# 7) 核对声明和本机已有的 bucket，避免在改动环境后才发现来源冲突。
+. "$PSScriptRoot/../scoop-sources.ps1"
+$null = Get-BootstrapScoopState $Context.WindowsPackages
+Write-OK "Scoop package declarations and existing bucket sources checked"
 
 # 8) PowerShell 版本提示
 $currentPSEdition= $PSVersionTable.PSEdition
