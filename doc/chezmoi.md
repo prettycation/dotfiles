@@ -315,13 +315,17 @@ if the repository stopped managing that style in an earlier deployment.
 Local edits to the same style group still trigger a conflict if the
 proposed result differs from the local settings.
 
-Taskbar Styler stops reading a target's styles at the first missing or
-empty index. Preview and deployment leave the group pending if a gap
-would hide a later style, including one kept locally. Even
-`-ApplyRepository` preserves the group in that case. To disable a middle
-style, keep its key in the template with `//` as the value, for example
+Taskbar Styler stops at the first missing or empty entry in each list.
+This applies to `controlStyles[n].target`, each target's `styles[n]`,
+`styleConstants[n]` and `themeResourceVariables[n]`. Preview and deployment
+check the proposed INI, including local-only entries. If a gap would hide
+a previously readable or newly added entry, the responsible group stays
+pending and keeps its previous baseline, even with `-ApplyRepository`.
+Independent changes and safe trailing deletions can still proceed.
+
+To disable a middle entry, keep its key in the template with `//` as the
+value, for example `controlStyles[1].target=//` or
 `controlStyles[0].styles[1]=//`. Remove that key from `remove_settings`.
-You can delete trailing styles when no later styles depend on them.
 
 **Upgrading from `3136f70` with custom removal rules.** The first
 deployment can reapply removals you previously declined with `-KeepLocal`.

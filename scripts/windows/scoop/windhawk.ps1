@@ -52,23 +52,53 @@ function Get-ModSettingGroup($Key) {
     return "Settings.$name"
 }
 
-function Test-TaskbarStyleSequence($Group, $Local, $After) {
-    # Taskbar Styler stops at the first missing or empty style. A // comment
-    # occupies a slot, so the reader continues to the next index.
-    $localEnd = $end = 0
-    while ($Local["$Group.styles[$localEnd]"]) { $localEnd++ }
-    while ($After["$Group.styles[$end]"]) { $end++ }
+function Get-TaskbarSequenceConflicts($Local, $After, $Prefix, $Suffix = '') {
+    # The reader stops at the first empty slot. Find how far it can reach
+    # if we keep every proposed deletion local. Comments occupy a slot.
+    $localEnd = 0
+    while ($Local["$Prefix[$localEnd]$Suffix"]) { $localEnd++ }
+    $limit = $localEnd
+    while ($Local["$Prefix[$limit]$Suffix"] -or $After["$Prefix[$limit]$Suffix"]) { $limit++ }
 
-    # Only count keys the reader can address. Leave existing gaps alone
-    # unless the merge hides a new or previously readable style.
-    $pattern = '^' + [regex]::Escape($Group) + '\.styles\[(0|[1-9][0-9]*)\]$'
+    # Protect previously readable entries and additions. Beyond a gap that
+    # neither side fills, only the new entries themselves need to wait.
+    $last = -1
+    $pattern = '^' + [regex]::Escape($Prefix) + '\[(0|[1-9][0-9]*)\]' + [regex]::Escape($Suffix) + '$'
     foreach ($key in $After.psbase.Keys) {
         if (-not $After[$key] -or $key -notmatch $pattern) { continue }
         $index = $Matches[1] -as [int]
-        if ($null -eq $index -or $index -le $end) { continue }
-        if ($index -lt $localEnd -or -not $Local[$key]) { return $false }
+        if ($null -eq $index -or ($index -ge $localEnd -and $Local[$key])) { continue }
+        if ($index -ge $limit) { $key }
+        elseif ($index -gt $last) { $last = $index }
     }
-    return $true
+    for ($i = 0; $i -lt $last; $i++) {
+        $key = "$Prefix[$i]$Suffix"
+        if (-not $After[$key]) { $key }
+    }
+}
+
+function Get-BlockedTaskbarGroups($Document, $Writes) {
+    $local = $Document.Ini.Sections.Settings.Data ?? @{}
+    $after = @{} + $local
+    $changes = (Get-ModChanges $Writes).Settings
+    foreach ($key in $changes.psbase.Keys) { $after[$key] = $changes[$key] }
+
+    # A blocked style keeps its entire group local, including the target.
+    # Check those first so the outer list sees the targets we will write.
+    foreach ($group in $Writes.psbase.Keys) {
+        if ($group -notmatch '^Settings\.(controlStyles\[(0|[1-9][0-9]*)\])$') { continue }
+        $name = $Matches[1]
+        if (Get-TaskbarSequenceConflicts $local $after "$name.styles") {
+            $group
+            $after["$name.target"] = $local["$name.target"]
+        }
+    }
+    foreach ($key in Get-TaskbarSequenceConflicts $local $after 'controlStyles' '.target') {
+        Get-ModSettingGroup $key
+    }
+    foreach ($list in 'styleConstants', 'themeResourceVariables') {
+        foreach ($key in Get-TaskbarSequenceConflicts $local $after $list) { "Settings.$key" }
+    }
 }
 
 function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
@@ -89,14 +119,10 @@ function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
     if ($repo.Mod.Data.Contains('Disabled')) {
         Add-Setting $groups 'Mod.Disabled' 'Mod.Disabled' $repo.Mod.Data $mod 'Disabled'
     }
-    $isTaskbarStyler = [IO.Path]::GetFileName($Path) -eq 'windows-11-taskbar-styler.ini'
     foreach ($key in @($settings.psbase.Keys) + @($Remove)) {
         if (-not $key) { continue }
         $group = Get-ModSettingGroup $key
         Add-Setting $groups $group "Settings.$key" $settings $null $key
-        if ($isTaskbarStyler -and $group -match '^Settings\.controlStyles\[(0|[1-9][0-9]*)\]$') {
-            $groups[$group].Validate = ${function:Test-TaskbarStyleSequence}
-        }
     }
     # A new local style changes the meaning of a managed target. Compare the
     # entire group, but grant write access only to declared keys and removals.
@@ -105,11 +131,14 @@ function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
         $pair = $groups[(Get-ModSettingGroup $key)]
         if ($pair) { $pair.Local["Settings.$key"] = $local[$key] }
     }
-    return @{ Groups = $groups; Ini = $ini; Mod = $mod }
+    $document = @{ Groups = $groups; Ini = $ini; Mod = $mod }
+    if ([IO.Path]::GetFileName($Path) -eq 'windows-11-taskbar-styler.ini') {
+        $document.Validate = ${function:Get-BlockedTaskbarGroups}
+    }
+    return $document
 }
 
-function ConvertTo-WindhawkBytes($Document, $Writes) {
-    $ini = $Document.Ini
+function Get-ModChanges($Writes) {
     $changes = @{ Mod = [ordered]@{}; Settings = [ordered]@{} }
     foreach ($pair in $Writes.psbase.Values) {
         foreach ($key in $pair.Managed) {
@@ -117,7 +146,13 @@ function ConvertTo-WindhawkBytes($Document, $Writes) {
             $changes[$section][$name] = $pair.Repository[$key]
         }
     }
-    if ($changes.Settings.Count) {
+    return $changes
+}
+
+function ConvertTo-WindhawkBytes($Document, $Writes) {
+    $ini = $Document.Ini
+    $changes = Get-ModChanges $Writes
+    if ($changes.Settings.psbase.Count) {
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         if ($now -eq $Document.Mod.SettingsChangeTime) { $now++ }
         $changes.Mod.SettingsChangeTime = [string]$now

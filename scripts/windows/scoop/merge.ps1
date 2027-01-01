@@ -90,9 +90,6 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted, $HasBaseline) 
         $repoOnly = $old -and $localHash -ceq $old.local
         $newGroup = $HasBaseline -and -not $Previous.Contains($name) -and -not $pair.Local.psbase.Count
         $canApply = $apply -or $converged -or (-not $Deleted -and ($repoOnly -or $newGroup))
-        if ($canApply -and $pair.Validate) {
-            $canApply = & $pair.Validate $name $pair.Local $after
-        }
         if ($canApply) {
             if ($afterHash -cne $localHash) { $writes[$name] = $pair }
             $accepted[$name] = @{ repo = $repoHash; local = $afterHash }
@@ -133,6 +130,14 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
                 $initialize = $isFlow -and -not $exists -and -not $hasBaseline
                 $deleted = $isFlow -and -not $exists -and $hasBaseline
                 $plan = Get-MergePlan $document.Groups $previous -Initialize $initialize -Deleted $deleted -HasBaseline $hasBaseline
+                if ($document.Validate -and $plan.Writes.psbase.Count) {
+                    foreach ($group in (& $document.Validate $document $plan.Writes)) {
+                        $plan.Writes.Remove($group)
+                        $plan.Pending.Add($group)
+                        if ($previous.Contains($group)) { $plan.Accepted[$group] = $previous[$group] }
+                        else { $plan.Accepted.Remove($group) }
+                    }
+                }
                 if ($isFlow -and $Item.Output -eq 'Settings/Settings.json' -and
                     (-not $deleted -or $plan.Writes.psbase.Count)) {
                     $runtimePaths = Add-FlowRuntimes $document.Local['PluginSettings'] $plan.Writes
