@@ -1,0 +1,17 @@
+$ErrorActionPreference = 'Stop'
+function Assert-Selection([string[]]$Paths, [string]$Expected) {
+    $actual = (& "$PSScriptRoot/select.ps1" -Paths $Paths) -join ','
+    if ($actual -cne $Expected) { throw "Selected [$actual] for [$Paths], expected [$Expected]" }
+}
+
+$apps = 'home/.chezmoitemplates/windows/windows-apps'
+Assert-Selection @('scripts/bootstrap/linux/setup.sh','home/dot_config/waybar/config','doc/chezmoi.md') ''
+Assert-Selection "$apps/flow-launcher/Settings/Settings.json.tmpl" 'flow'
+Assert-Selection 'scripts/windows/scoop/flow.ps1' 'flow'
+Assert-Selection "$apps/windhawk/Engine/Mods/mod.ini.tmpl" 'windhawk'
+Assert-Selection 'scripts/windows/scoop/merge.ps1' 'flow,windhawk'
+Assert-Selection 'scripts/windows/scoop/io.ps1' 'core,flow,windhawk'
+Assert-Selection @('home/dot_config/tacky-borders/config.yaml.tmpl','home/dot_config/nvim/lazyvim.json.tmpl') 'lazyvim,tacky'
+Assert-Selection @("$apps/chezmoi-save.lua.tmpl",'.github/tests/deployment/saves.lua') 'saves'
+Assert-Selection 'scripts/bootstrap/windows/tasks/add-pscompletions.ps1' 'completions'
+Assert-Selection '.github/tests/deployment/fixture.ps1' 'core,flow,windhawk,lazyvim,tacky,completions,saves'

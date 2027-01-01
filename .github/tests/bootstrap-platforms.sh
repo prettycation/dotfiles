@@ -20,10 +20,16 @@ else
       .github/workflows/bootstrap.yml|.github/tests/bootstrap-platforms.sh|Makefile|makefiles/bootstrap.mk|\
       .chezmoiroot|.chezmoiversion|home/.chezmoi.toml.tmpl|home/.chezmoiignore.tmpl|home/.chezmoiexternal.toml.tmpl)
         windows=true arch=true debian=true ;;
+      # These application files have dedicated deployment suites.
+      home/.chezmoitemplates/windows/windows-apps/flow-launcher/*|\
+      home/.chezmoitemplates/windows/windows-apps/windhawk/*|\
+      home/.chezmoitemplates/windows/windows-apps/chezmoi-save.lua.tmpl|\
+      home/dot_config/yasb/matugen/*)
+        continue ;;
       .github/tests/windows-bootstrap.ps1|scripts/bootstrap/windows/*|manifests/windows.*.json|\
       manifests/cargo.packages.json|home/.chezmoidata/cargo.packages.yaml|home/.chezmoidata/windows/*|\
       home/.chezmoiscripts/windows/*|home/.chezmoitemplates/windows/*|home/AppData/*|home/Documents/*|\
-      home/dot_glzr/*|home/dot_config/tacky-borders/*|home/dot_config/wezterm/*|\
+      home/dot_glzr/*|home/dot_config/wezterm/*|\
       home/dot_config/nushell/*|home/dot_config/intelli-shell/*|home/dot_config/yasb/*)
         windows=true ;;
       manifests/linux.arch.packages.json|home/.chezmoidata/linux/paru.packages.yaml|\
