@@ -163,6 +163,23 @@ function Get-SelectedFiles($Selection) {
     }
 }
 
+function Get-AbyssLinks($Current, $Manifest) {
+    $record = Join-Within $Current '@abgox.abyss.json'
+    $declared = 'link' -in $Manifest.psbase.Keys -or 'link' -in $Manifest.abyss.psbase.Keys
+    if (-not [IO.File]::Exists($record)) {
+        if ($declared) { throw 'deploy: missing abyss record' }
+        return
+    }
+    try { $state = Read-JsonMap $record }
+    catch { throw 'deploy: abyss record scan failed' }
+
+    # Abyss v2 also records installs that use only ordinary Scoop persistence.
+    if (-not $declared -and $state.version -is [long] -and $state.version -eq 2 -and
+        'links' -notin $state.psbase.Keys) { return }
+    if ($state.links -isnot [Collections.IDictionary]) { throw 'deploy: abyss record scan failed' }
+    return $state.links
+}
+
 function Get-Installation($Mapping, [bool]$Single, $Scopes = @('User', 'Global')) {
     $package = $Mapping.scoop_app
     foreach ($scope in $Scopes) {
@@ -185,12 +202,9 @@ function Get-Installation($Mapping, [bool]$Single, $Scopes = @('User', 'Global')
             $target = Join-Within $current $Mapping.current_path
         } else {
             $persist = Join-Within $root 'persist'
-            $record = Join-Within $current '@abgox.abyss.json'
-            if ($manifest.link -or $manifest.abyss.link -or [IO.File]::Exists($record)) {
-                if (-not [IO.File]::Exists($record)) { throw 'deploy: missing abyss record' }
+            $links = Get-AbyssLinks $current $manifest
+            if ($null -ne $links) {
                 try {
-                    $links = (Read-JsonMap $record).links
-                    if ($links -isnot [Collections.IDictionary]) { throw 'invalid links' }
                     if (-not $Mapping.target_base) { throw 'empty link target' }
                     $suffix = '\' + $Mapping.target_base.Replace('/', '\').Trim('\')
                     $candidates = foreach ($kind in 'directories', 'files') {
