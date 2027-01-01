@@ -209,7 +209,10 @@ ordinary saves and full runs never retrieve private inputs from the vault.
 Apply the Neovim configuration and restart Neovim after changing Scoop
 mappings. The Windows [save handler](../home/.chezmoitemplates/windows/windows-apps/chezmoi-save.lua.tmpl)
 replaces the LazyVim watcher. Each write checks the actual path, including
-after `:saveas`. Ordinary sources use `chezmoi.nvim` for a file-only apply.
+after `:saveas`. Before recording an ordinary save, the handler checks
+`chezmoi managed` with secrets and external refreshes disabled. It skips
+sources ignored on this platform and clears their old retry entries.
+Managed sources use `chezmoi.nvim` for a file-only apply.
 SSH and private Mihomo templates need a manual apply with the vault unlocked.
 Saving a mapped source or declared dependency runs only `-Source`. The
 command checks the current mapping, installation and merge policy again.
@@ -258,8 +261,12 @@ $mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-t
 & $deploy -Source $mod -ApplyRepository 'Settings.controlStyles[0]'
 ```
 
-- **Flow Launcher** can initialize absent files on first use. Exit Flow
-  completely and rerun the file command if it reports a running instance.
+- **Flow Launcher** can initialize absent files on first use. Once a baseline
+  exists, deleting a file locally keeps it absent, even if a runtime becomes
+  available. To restore all managed settings for that file, preview
+  `& $deploy -Source $flow -ApplyRepository '*' -Preview`, then repeat
+  without `-Preview`. A partial decision cannot recreate a deleted file.
+  Exit Flow completely and rerun the file command if it reports a running instance.
   Flow saves on exit, so the retry reads that final version. Shortcut fields
   are independent. Each browser or explorer list travels with its selected
   index. Arrays retain their order. The plugin map uses IDs and manages
@@ -277,8 +284,13 @@ $mod = '.chezmoitemplates/windows/windows-apps/windhawk/Engine/Mods/windows-11-t
   `& $deploy -Source $flow`.
 - **Windhawk** requires an existing UTF-16LE mod INI and an installed DLL.
   It manages `Mod.Disabled` and declared `[Settings]` keys. Each indexed
-  style target and its styles form a group. The installed DLL, architecture
-  and version stay local. Only settings changes update `SettingsChangeTime`.
+  style target and all its local styles form a group. A local style addition
+  conflicts with a repository target change. Accepting the repository
+  updates only declared keys and explicit removals. Local-only styles,
+  the installed DLL, architecture and version stay local. Full runs skip
+  missing or invalid local mods. Targeted runs report them as pending.
+  A malformed repository INI fails either run.
+  Only settings changes update `SettingsChangeTime`.
   A locked or changing destination is retried up to three times. Retry
   the same command after the app finishes writing.
 
