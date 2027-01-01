@@ -24,23 +24,33 @@ do
   local group = vim.api.nvim_create_augroup("personal_chezmoi_saves", { clear = true })
   local queued, running = {}, nil
 
-  -- Use one marker per write. A late callback can only remove its own marker,
-  -- even if another Neovim instance saved the same source in the meantime.
-  local function begin(job)
-    local ok = pcall(function()
-      vim.fn.mkdir(directory, "p")
-      local id = vim.fn.sha256(job.key) .. "."
-      local old = {}
+  local function previous_markers(job)
+    local old = {}
+    if vim.uv.fs_stat(directory) then
       for name, kind in vim.fs.dir(directory) do
-        if kind == "file" and vim.startswith(name, id) then
+        if kind == "file" and vim.startswith(name, job.id) then
           table.insert(old, directory .. "/" .. name)
         end
       end
-      job.marker = directory .. "/" .. id .. vim.fn.getpid() .. "." .. vim.uv.hrtime()
+    end
+    return old
+  end
+
+  local function clear_markers(paths)
+    for _, path in ipairs(paths) do
+      vim.uv.fs_unlink(path)
+    end
+  end
+
+  -- Use one marker per write. A late callback can only remove its own marker,
+  -- even if another Neovim instance saved the same source in the meantime.
+  local function begin(job, old)
+    local ok = pcall(function()
+      old = old or previous_markers(job)
+      vim.fn.mkdir(directory, "p")
+      job.marker = directory .. "/" .. job.id .. vim.fn.getpid() .. "." .. vim.uv.hrtime()
       assert(vim.fn.writefile({ job.relative }, job.marker .. ".pending") == 0)
-      for _, path in ipairs(old) do
-        vim.uv.fs_unlink(path)
-      end
+      clear_markers(old)
     end)
     if not ok then
       vim.notify("Could not save chezmoi status", vim.log.levels.WARN)
@@ -112,7 +122,35 @@ do
     end
   end
 
+  local function is_managed(key)
+    local result = vim.system({
+      "chezmoi", "managed", "--source", repo, "--config", config, "--destination", destination,
+      "--include", "files,symlinks", "--path-style", "source-relative",
+      "--skip-secrets", "--no-tty", "--refresh-externals=never",
+    }, { text = true, stderr = false }):wait(5000)
+    assert(result.code == 0 and result.signal == 0)
+    for relative in result.stdout:gmatch("[^\r\n]+") do
+      if relative:gsub("\\", "/"):lower() == key then
+        return true
+      end
+    end
+    return false
+  end
+
   local function apply_file(job)
+    -- Snapshot before querying chezmoi so a concurrent save keeps its own marker.
+    local old = previous_markers(job)
+    local checked, managed = pcall(is_managed, job.key)
+    if checked and not managed then
+      clear_markers(old)
+      return
+    end
+    begin(job, old)
+    if not checked then
+      record(job, "failed")
+      return
+    end
+
     -- Keep normal dotfiles on chezmoi.nvim. Exclude hooks and vault lookups.
     local code
     local ok = pcall(function()
@@ -147,7 +185,7 @@ do
       end
       local relative = path:sub(#prefix + 1)
       local key = relative:lower()
-      local job = { path = path, relative = relative, key = key }
+      local job = { path = path, relative = relative, key = key, id = vim.fn.sha256(key) .. "." }
       for _, base in ipairs(mappings) do
         if key == base or vim.startswith(key, base .. "/") then
           queued[key] = job
@@ -163,8 +201,8 @@ do
       if vim.startswith(key, ".chezmoi") or vim.fs.basename(key):match("^run_") then
         return
       end
-      begin(job)
       if vim.startswith(key, "dot_ssh/") or key == "dot_config/mihomo/private_config.yaml.tmpl" then
+        begin(job)
         record(job, "pending")
         return
       end
