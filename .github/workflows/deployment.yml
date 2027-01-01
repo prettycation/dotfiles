@@ -1,0 +1,71 @@
+name: Windows deployment regressions
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Select deployment tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.select.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check path rules and select suites
+        id: select
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ./.github/tests/deployment/check-selection.ps1
+          $suites = @(./.github/tests/deployment/select.ps1 -Base $env:BASE_SHA)
+          "suites=$(ConvertTo-Json -InputObject $suites -Compress)" >> $env:GITHUB_OUTPUT
+
+  deployment:
+    needs: changes
+    if: needs.changes.outputs.suites != '[]'
+    name: Deployment / ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.changes.outputs.suites) }}
+    runs-on: windows-latest
+    env:
+      SUITE: ${{ matrix.suite }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare verified Windows tools
+        if: matrix.suite != 'completions'
+        shell: pwsh
+        run: |
+          function Expand-Tool($Url, $Hash, $Name, $Bin) {
+            $dir = Join-Path $env:RUNNER_TEMP $Name
+            Invoke-WebRequest $Url -OutFile "$dir.zip"
+            if ((Get-FileHash "$dir.zip" -Algorithm SHA256).Hash -ne $Hash) {
+              throw "Unexpected SHA256 for $Name"
+            }
+            Expand-Archive "$dir.zip" -DestinationPath $dir
+            Join-Path $dir $Bin | Add-Content $env:GITHUB_PATH
+          }
+          Expand-Tool 'https://github.com/twpayne/chezmoi/releases/download/v2.75.1/chezmoi_2.75.1_windows_amd64.zip' `
+            'e13386541e50c863de813816fc94504fecbe3e086bb1fd8c2c6ede2b517bd243' chezmoi .
+          if ($env:SUITE -eq 'saves') {
+            Expand-Tool 'https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-win64.zip' `
+              '9d740f043722c2c400d36d8ca3fd2e56b8b4438c2dc52e4070111a91194537b8' nvim nvim-win64/bin
+          }
+      - name: Run deployment regressions
+        shell: pwsh
+        run: ./.github/tests/deployment/run.ps1 -Suite $env:SUITE
