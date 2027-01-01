@@ -27,6 +27,12 @@ foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
 - If persistent values appear missing, verify read access to `HKCU:\Environment` and `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` respectively. Treat blocked reads as unknown.
 - If a verified setting is missing from Process, use it for the affected command only. Ask before changing persistent settings.
 
+## Windows Registry and Persistent Settings
+
+- Packaged Codex on Windows can see a private registry view. On this machine, PowerShell and a child `reg.exe` both saw a test value under `HKCU\Control Panel\Desktop` that Windows' `StdRegProv` could not see. Switching to an explicit user SID alone may still show the private view.
+- Before diagnosing a missing or ineffective user preference, compare the relevant value with an independent read via `Invoke-CimMethod -Namespace root\default -ClassName StdRegProv`. Use the matching getter (e.g. `GetBinaryValue` for `UserPreferencesMask`), verify the intended account and check `ReturnValue`. Treat failed reads as unknown.
+- For authorized changes, back up the independently verified value, preserve unrelated bits and verify persistence through the service after writing. Check the live effect separately. For animations, `lwm doctor` reports current motion behavior. Only a check after sign-in confirms the setting survived a login. Never reboot or create test values without permission.
+
 {{ end -}}
 ## Git Commits and Pull Requests
 
