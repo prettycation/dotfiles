@@ -6,6 +6,14 @@
 - Use uv for all Python work and run Python in the current project's `.venv`. Create it with `uv venv --offline --no-python-downloads .venv`. Run scripts in an existing environment with `uv run --offline --no-sync --no-python-downloads --python {{ if eq .chezmoi.os "windows" }}.venv/Scripts/python.exe{{ else }}.venv/bin/python{{ end }} python <script>`.
 - After authorization, add project dependencies with `uv add <package>` or install from the existing lockfile with `uv sync --locked`. If a dependency is missing, follow the same authorization process and avoid falling back to global Python or pip.
 
+## Temporary Files and Cleanup
+
+- Prefer in-memory checks. When files are necessary, use a dedicated temporary directory outside the repository where practical. Track what you create, including files written elsewhere.
+- After verifying the result, stop temporary processes you started and remove your disposable downloads, extracted files, test scripts, logs, temporary configurations, backups, and empty directories. Never sweep a shared temporary directory.
+- Preserve user files, deliverables, anything the user asked to keep, and backups still needed for rollback. Leave anything of uncertain ownership untouched.
+- Use `git worktree remove` for temporary worktrees you created only after the work is saved elsewhere, the tree is clean, and nothing still depends on it.
+- Verify cleanup before reporting completion. List any temporary items left behind and explain why.
+
 {{ if eq .chezmoi.os "windows" -}}
 ## Windows Environment Variables
 
