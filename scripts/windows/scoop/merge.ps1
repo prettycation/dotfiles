@@ -89,7 +89,11 @@ function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted, $HasBaseline) 
         $converged = $old -and $afterHash -ceq $localHash
         $repoOnly = $old -and $localHash -ceq $old.local
         $newGroup = $HasBaseline -and -not $Previous.Contains($name) -and -not $pair.Local.psbase.Count
-        if ($apply -or $converged -or (-not $Deleted -and ($repoOnly -or $newGroup))) {
+        $canApply = $apply -or $converged -or (-not $Deleted -and ($repoOnly -or $newGroup))
+        if ($canApply -and $pair.Validate) {
+            $canApply = & $pair.Validate $name $pair.Local $after
+        }
+        if ($canApply) {
             if ($afterHash -cne $localHash) { $writes[$name] = $pair }
             $accepted[$name] = @{ repo = $repoHash; local = $afterHash }
         } else {

@@ -52,6 +52,25 @@ function Get-ModSettingGroup($Key) {
     return "Settings.$name"
 }
 
+function Test-TaskbarStyleSequence($Group, $Local, $After) {
+    # Taskbar Styler stops at the first missing or empty style. A // comment
+    # occupies a slot, so the reader continues to the next index.
+    $localEnd = $end = 0
+    while ($Local["$Group.styles[$localEnd]"]) { $localEnd++ }
+    while ($After["$Group.styles[$end]"]) { $end++ }
+
+    # Only count keys the reader can address. Leave existing gaps alone
+    # unless the merge hides a new or previously readable style.
+    $pattern = '^' + [regex]::Escape($Group) + '\.styles\[(0|[1-9][0-9]*)\]$'
+    foreach ($key in $After.psbase.Keys) {
+        if (-not $After[$key] -or $key -notmatch $pattern) { continue }
+        $index = $Matches[1] -as [int]
+        if ($null -eq $index -or $index -le $end) { continue }
+        if ($index -lt $localEnd -or -not $Local[$key]) { return $false }
+    }
+    return $true
+}
+
 function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
     $repo = (Read-ModIni $Bytes).Sections
     $settings = $repo.Settings.Data ?? @{}
@@ -70,9 +89,14 @@ function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
     if ($repo.Mod.Data.Contains('Disabled')) {
         Add-Setting $groups 'Mod.Disabled' 'Mod.Disabled' $repo.Mod.Data $mod 'Disabled'
     }
+    $isTaskbarStyler = [IO.Path]::GetFileName($Path) -eq 'windows-11-taskbar-styler.ini'
     foreach ($key in @($settings.psbase.Keys) + @($Remove)) {
         if (-not $key) { continue }
-        Add-Setting $groups (Get-ModSettingGroup $key) "Settings.$key" $settings $null $key
+        $group = Get-ModSettingGroup $key
+        Add-Setting $groups $group "Settings.$key" $settings $null $key
+        if ($isTaskbarStyler -and $group -match '^Settings\.controlStyles\[(0|[1-9][0-9]*)\]$') {
+            $groups[$group].Validate = ${function:Test-TaskbarStyleSequence}
+        }
     }
     # A new local style changes the meaning of a managed target. Compare the
     # entire group, but grant write access only to declared keys and removals.
