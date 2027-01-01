@@ -160,7 +160,7 @@ function Get-FlowDocument($Bytes, $Original, $Remove, $Private) {
 
 function ConvertTo-FlowBytes($Document, $Writes) {
     foreach ($pair in $Writes.psbase.Values) {
-        foreach ($key in @($pair.Repository.psbase.Keys) + @($pair.Local.psbase.Keys) | Sort-Object -Unique) {
+        foreach ($key in $pair.Managed) {
             $parent = $Document.Local
             $source = $Document.Repository
             $parts = $key.Split('.')

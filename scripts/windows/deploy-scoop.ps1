@@ -30,7 +30,7 @@ function Show-Result($Action, $Reason) {
 function Show-DeployError($Failure) {
     if ($Failure.Exception.Message -match '^deploy: (.+)$') {
         $reason = $Matches[1]
-        if ($reason -match '^(no valid current|missing app persist|.* paused$|private files require|uninstalled mod)') {
+        if ($reason -match '^(no valid current|missing app persist|.* paused$|private files require|uninstalled mod|invalid local mod)') {
             Show-Result $(if ($All) { 'skip' } else { 'pending' }) $reason
         } elseif ($reason -match '^(private inputs|merge policy|destination changed|Flow running)') {
             Show-Result 'pending' $reason

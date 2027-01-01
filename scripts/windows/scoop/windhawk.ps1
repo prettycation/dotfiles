@@ -1,6 +1,8 @@
 function Read-ModIni([byte[]]$Bytes) {
-    if ($Bytes[0] -ne 255 -or $Bytes[1] -ne 254) { throw 'deploy: expected UTF-16LE mod INI' }
-    $text = [Text.UnicodeEncoding]::new($false, $true, $true).GetString($Bytes, 2, $Bytes.Length - 2)
+    if ($Bytes.Length -lt 2 -or $Bytes[0] -ne 255 -or $Bytes[1] -ne 254) { throw 'deploy: expected UTF-16LE mod INI' }
+    try {
+        $text = [Text.UnicodeEncoding]::new($false, $true, $true).GetString($Bytes, 2, $Bytes.Length - 2)
+    } catch [Text.DecoderFallbackException] { throw 'deploy: invalid UTF-16LE mod INI' }
     $separator = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     [object[]]$lines = $text -split '\r?\n'
     $sections = @{}
@@ -31,7 +33,7 @@ function Assert-ModLibrary($Mod, $Path) {
     $dll = $Mod.LibraryFileName
     if (-not $dll -or $dll -notmatch '^[\w.+-]+\.dll$' -or
         -not $dll.StartsWith($name + '_', [StringComparison]::OrdinalIgnoreCase)) {
-        throw 'deploy: invalid mod library reference'
+        throw 'deploy: invalid local mod (invalid mod library reference)'
     }
     $directories = switch ($Mod.Architecture) {
         'x86-64' { '64' }
@@ -45,23 +47,39 @@ function Assert-ModLibrary($Mod, $Path) {
     throw 'deploy: uninstalled mod or missing DLL'
 }
 
+function Get-ModSettingGroup($Key) {
+    $name = $Key -replace '^((?:controlStyles|webContentStyles|resourceVariables)\[\d+\])\..*$', '$1'
+    return "Settings.$name"
+}
+
 function Get-WindhawkDocument($Bytes, $Original, $Remove, $Path) {
     $repo = (Read-ModIni $Bytes).Sections
-    $ini = Read-ModIni $Original
+    $settings = $repo.Settings.Data ?? @{}
+    foreach ($key in $Remove) {
+        if (-not $key -or $settings.Contains($key)) { throw 'deploy: invalid mod removal' }
+    }
+    if ($null -eq $Original) { throw 'deploy: uninstalled mod' }
+    try { $ini = Read-ModIni $Original }
+    catch {
+        if ($_.Exception.Message -notmatch '^deploy: (.+)$') { throw }
+        throw "deploy: invalid local mod ($($Matches[1]))"
+    }
     $mod = $ini.Sections.Mod.Data
     Assert-ModLibrary $mod $Path
     $groups = [ordered]@{}
     if ($repo.Mod.Data.Contains('Disabled')) {
         Add-Setting $groups 'Mod.Disabled' 'Mod.Disabled' $repo.Mod.Data $mod 'Disabled'
     }
-    $settings = $repo.Settings.Data ?? @{}
-    foreach ($key in $Remove) {
-        if (-not $key -or $settings.Contains($key)) { throw 'deploy: invalid mod removal' }
-    }
     foreach ($key in @($settings.psbase.Keys) + @($Remove)) {
         if (-not $key) { continue }
-        $group = $key -replace '^((?:controlStyles|webContentStyles|resourceVariables)\[\d+\])\..*$', '$1'
-        Add-Setting $groups "Settings.$group" "Settings.$key" $settings $ini.Sections.Settings.Data $key
+        Add-Setting $groups (Get-ModSettingGroup $key) "Settings.$key" $settings $null $key
+    }
+    # A new local style changes the meaning of a managed target. Compare the
+    # entire group, but grant write access only to declared keys and removals.
+    $local = $ini.Sections.Settings.Data ?? @{}
+    foreach ($key in $local.psbase.Keys) {
+        $pair = $groups[(Get-ModSettingGroup $key)]
+        if ($pair) { $pair.Local["Settings.$key"] = $local[$key] }
     }
     return @{ Groups = $groups; Ini = $ini; Mod = $mod }
 }
@@ -70,7 +88,7 @@ function ConvertTo-WindhawkBytes($Document, $Writes) {
     $ini = $Document.Ini
     $changes = @{ Mod = [ordered]@{}; Settings = [ordered]@{} }
     foreach ($pair in $Writes.psbase.Values) {
-        foreach ($key in @($pair.Repository.psbase.Keys) + @($pair.Local.psbase.Keys) | Sort-Object -Unique) {
+        foreach ($key in $pair.Managed) {
             $section, $name = $key -split '\.', 2
             $changes[$section][$name] = $pair.Repository[$key]
         }

@@ -6,8 +6,9 @@ foreach ($policy in 'flow', 'windhawk') {
 
 function Add-Setting($Groups, $Group, $Key, $Repository, $Local, $Field = $Key) {
     if (-not $Groups.Contains($Group)) {
-        $Groups[$Group] = @{ Repository = @{}; Local = @{} }
+        $Groups[$Group] = @{ Repository = @{}; Local = @{}; Managed = [Collections.Generic.List[string]]::new() }
     }
+    $Groups[$Group].Managed.Add($Key)
     if ($Repository.Contains($Field)) { $Groups[$Group].Repository[$Key] = $Repository[$Field] }
     if ($null -ne $Local -and $Local.Contains($Field)) { $Groups[$Group].Local[$Key] = $Local[$Field] }
 }
@@ -32,10 +33,17 @@ function Get-GroupHash($Values) {
     return Get-TextHash (ConvertTo-Json -InputObject (ConvertTo-CanonicalValue $Values) -Compress -Depth 90)
 }
 
-function Get-MergePlan($Groups, $Previous, $Initialize) {
+function Get-MergePlan($Groups, $Previous, $Initialize, $Deleted = $false) {
     $accepted = @{}
     $writes = [ordered]@{}
     $pending = [Collections.Generic.List[string]]::new()
+    if ($Deleted -and $ApplyRepository) {
+        if ($ApplyRepository.Count -ne 1 -or $ApplyRepository[0] -ne '*' -or $KeepLocal) {
+            throw "deploy: deleted Flow file requires -ApplyRepository '*' to restore all managed settings"
+        }
+        $Initialize = $true
+        $ApplyRepository = @()
+    }
     foreach ($choice in @($KeepLocal) + @($ApplyRepository)) {
         if ($choice -and (-not $Groups.Contains($choice) -or ($choice -in $KeepLocal -and $choice -in $ApplyRepository))) {
             throw 'deploy: unknown or contradictory merge decision'
@@ -50,10 +58,15 @@ function Get-MergePlan($Groups, $Previous, $Initialize) {
         if ($name -in $KeepLocal -or $repoHash -ceq $localHash) {
             # Explicit acceptance or convergence, including both sides deleting a key.
         } elseif ($name -in $ApplyRepository -or $Initialize -or
-            ($old -and $repoHash -cne $old.repo -and $localHash -ceq $old.local) -or
-            (-not $Previous.Contains($name) -and $Previous.psbase.Count -and -not $pair.Local.psbase.Count)) {
+            (-not $Deleted -and $old -and $repoHash -cne $old.repo -and $localHash -ceq $old.local) -or
+            (-not $Deleted -and -not $Previous.Contains($name) -and $Previous.psbase.Count -and -not $pair.Local.psbase.Count)) {
             $writes[$name] = $pair
-            $localHash = $repoHash
+            # Accept the actual post-write group, including local-only style members.
+            $after = $pair.Repository.Clone()
+            foreach ($key in $pair.Local.psbase.Keys) {
+                if ($key -notin $pair.Managed) { $after[$key] = $pair.Local[$key] }
+            }
+            $localHash = Get-GroupHash $after
         } else {
             $accepted[$name] = $old ?? @{ pending = $true }
             if (-not $old -or $repoHash -cne $old.repo) { $pending.Add($name) }
@@ -72,8 +85,8 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
     if ($previous -isnot [Collections.IDictionary]) { $previous = @{} }
     $remove = if ($Mapping.remove_settings) { $Mapping.remove_settings[$Item.Output] }
     $isFlow = $Item.Policy -eq 'flow'
-    $runtimePaths = $null
     for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        $runtimePaths = $null
         $guard = $null
         try {
             $exists = [IO.File]::Exists($path)
@@ -82,7 +95,6 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
             if ($isFlow) {
                 $document = Get-FlowDocument $Bytes $original $remove $Item.Private
             } else {
-                if (-not $exists) { throw 'deploy: uninstalled mod' }
                 $document = Get-WindhawkDocument $Bytes $original $remove $path
             }
             if ($Item.Private) {
@@ -90,8 +102,11 @@ function Merge-SettingsFile($Item, [byte[]]$Bytes, $Mapping, $Install) {
                 # the credential, even in the merge baseline.
                 $plan = @{ Writes = $document.Groups; Pending = @() }
             } else {
-                $plan = Get-MergePlan $document.Groups $previous ($isFlow -and -not $exists -and -not $previous.psbase.Count)
-                if ($isFlow -and $Item.Output -eq 'Settings/Settings.json') {
+                $initialize = $isFlow -and -not $exists -and -not $previous.psbase.Count
+                $deleted = $isFlow -and -not $exists -and -not $initialize
+                $plan = Get-MergePlan $document.Groups $previous $initialize $deleted
+                if ($isFlow -and $Item.Output -eq 'Settings/Settings.json' -and
+                    (-not $deleted -or $plan.Writes.psbase.Count)) {
                     $runtimePaths = Add-FlowRuntimes $document.Local['PluginSettings'] $plan.Writes
                 }
             }
