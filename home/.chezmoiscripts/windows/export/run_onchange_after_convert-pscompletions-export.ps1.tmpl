@@ -1,47 +1,22 @@
 {{ if and (eq .chezmoi.os "windows") (ne (lookPath "pwsh") "") -}}
 #Requires -Version 7
 # Writer: {{ include (joinPath .chezmoi.workingTree "scripts/windows/package-manifest.ps1") | sha256sum }}
+# Reader: {{ include (joinPath .chezmoi.workingTree "scripts/windows/pscompletions.ps1") | sha256sum }}
 param([string]$TargetFile = 'manifests/windows.packages.json')
 
 $ErrorActionPreference = 'Stop'
 $root = '{{ .chezmoi.workingTree | replace "'" "''" }}'
 . "$root/scripts/windows/package-manifest.ps1"
+. "$root/scripts/windows/pscompletions.ps1"
 
 if (-not (Get-Module -ListAvailable PSCompletions)) {
     Write-Host 'PSCompletions is unavailable. Keeping the existing manifest.'
     return
 }
 Import-Module PSCompletions -ErrorAction Stop
-$global:LASTEXITCODE = 0
-$rows = @(psc list)
-if (-not $? -or $LASTEXITCODE -ne 0) { throw 'psc list failed.' }
-
-# Accept objects or a labelled two-column table. Reject partial output.
-$seen = @{}
-$table = $false
-$items = @(
-    foreach ($row in $rows) {
-        if ($row -is [string]) {
-            if ([string]::IsNullOrWhiteSpace($row)) { continue }
-            if ($row -match '^\s*Completion\s+Alias\s*$') { $table = $true; continue }
-            if ($table -and $row -match '^\s*-+\s+-+\s*$') { continue }
-            if (-not $table -or $row -notmatch '^\s*(\S+)\s+(\S+)\s*$') { throw 'Unexpected psc list output.' }
-            $completion = $Matches[1]
-            $alias = $Matches[2]
-        } else {
-            $completion = $row.Completion
-            $alias = $row.Alias
-        }
-        if ($completion -isnot [string] -or $completion -notmatch '^[a-z0-9_][a-z0-9._+-]*\z' -or
-            $alias -isnot [string] -or $alias -notmatch '^\S+\z' -or $seen.ContainsKey($completion)) {
-            throw 'Invalid or duplicate psc list entry.'
-        }
-        $seen[$completion] = $true
-        [ordered]@{ completion = $completion; alias = $alias }
-    }
-)
+$items = (Get-PscInventory).Items
 if (-not $items.Count) { throw 'Refusing to replace completions with an empty psc list.' }
-$sections = @{ powershellCompletions = @($items | Sort-Object { $_.completion } -Culture en-US) }
+$sections = @{ powershellCompletions = @($items | Sort-Object completion -Culture en-US) }
 Update-PackageManifest ([IO.Path]::GetFullPath($TargetFile, $root)) $sections
 Write-Host "Exported $($items.Count) PowerShell completions to $TargetFile."
 {{ end -}}

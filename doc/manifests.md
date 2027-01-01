@@ -37,8 +37,14 @@ It reads `scoop export` and reports local additions and missing packages,
 including optional and manual entries. It never edits the manifest or adds
 packages to `misc-lab`. Review differences before editing YAML.
 
-The separate PowerShell completions hook reads `psc list` and updates
-`powershellCompletions`. Both writers validate their input, lock the
+The PowerShell completions hook reads `psc list --json` through the
+PSCompletions module on version 8 and later. Older versions can return
+objects or a two-column `Completion Alias` table. Each entry in
+`powershellCompletions` stores one alias as a string or multiple aliases
+as an array of strings. A multi-word alias stays a single string.
+An empty, failed or invalid export leaves the manifest unchanged.
+
+Both writers validate their input, lock the
 read-modify-write operation and replace the file atomically. Each preserves
 the other's sections and any unrelated fields. Only the Scoop sections
 are independent of local inventory.
@@ -101,8 +107,9 @@ The bootstrap accepts `-SkipMise`, `-SkipCargo`, `-SkipPSCompletions` and
 
 Only `cargo.packages.json` and `windows.packages.json` are updated by the
 Windows hooks. After the first applicable apply, `run_onchange` compares
-the rendered script with its last run. Installing a crate or changing
-`psc list` alone does not trigger the Cargo or PowerShell completions hook.
+the rendered script with its last run. The completions hook tracks the
+inventory reader and manifest writer. Installing a crate or changing the
+local completion list alone does not trigger either hook.
 
 ## Generated manifest hooks
 

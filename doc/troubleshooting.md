@@ -81,11 +81,15 @@ selection. Ensure Cargo is available and rerun without `-SkipCargo`.
 Check `-SkipPSCompletions` and the `powershellCompletions` list in
 `manifests/windows.packages.json`. With entries to install, step 60 requires
 the PSCompletions module from `shell-workflow-cli` in a fresh `pwsh -NoProfile`
-session. Missing modules cause an error. Existing completions are skipped.
+session. Missing modules cause an error. With PSCompletions 8 or later,
+step 60 adds missing aliases to existing completions without reinstalling
+them. Older versions skip installed completions and support one alias.
 
-The [export hook](manifests.md#generated-manifest-hooks) reads `psc list`
-from the exporting machine. Changing that list alone does not trigger a
-refresh. Check the exported entries before rerunning the bootstrap.
+For an [export hook](manifests.md#generated-manifest-hooks) failure, run
+`Import-Module PSCompletions` and `psc list --json` on the exporting machine.
+Check `data.completions` and the alias array on each entry. For versions
+before 8, inspect `psc list` instead. Changing that list alone does not
+trigger a refresh. Check the exported entries before rerunning the bootstrap.
 
 ## VS Code extensions were skipped
 
