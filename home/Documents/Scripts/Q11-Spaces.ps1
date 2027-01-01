@@ -14,11 +14,20 @@ $event = [Threading.EventWaitHandle]::new($false, 'ManualReset', $name, [ref]$cr
 if (!$created) { $event.Dispose(); return }
 try {
     # Follow Weasel's actual user directory even when AppData is redirected.
-    $dir = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Rime\Weasel' -Name RimeUserDir -ErrorAction SilentlyContinue
+    $dir = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Rime\Weasel', 'RimeUserDir', $null)
     if (!$dir) { $dir = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Rime' }
     if ($dir -notmatch '^[A-Za-z]:[\\/]' -or !(Test-Path -LiteralPath $dir -PathType Container)) { return }
     $path = Join-Path $dir 'Rime-Q11-spaces.v1'
     if ([IO.File]::Exists($path) -and ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return }
+    # Task Scheduler may pass BelowNormal to the dedicated pwsh process.
+    # Use regular scheduling for the HID poller without changing a caller's shell.
+    if ([Environment]::GetCommandLineArgs() -contains $PSCommandPath) {
+        $process = [Diagnostics.Process]::GetCurrentProcess()
+        try {
+            if ($process.PriorityClass -eq 'BelowNormal') { $process.PriorityClass = 'Normal' }
+        } catch { Write-Verbose $_.Exception.Message }
+        finally { $process.Dispose() }
+    }
     Add-Type -TypeDefinition @'
 using System;
 using System.IO;
@@ -50,6 +59,9 @@ public static class Q11Spaces {
     public sealed class Snapshot {
         int current, peak, releasedMask, serial, published = -1;
         long lastWrite, started, released;
+        internal bool HasFrameAfter(long ms) => published >= 0 && lastWrite >= ms;
+        internal Snapshot NextSession() => new Snapshot { serial = this.serial };
+
         public string Update(long ms, int mask, long unix) {
             // A direct left/right swap missed a release, not an overlap.
             // The same switch can bounce back for a few ms while a letter is
@@ -99,6 +111,22 @@ public static class Q11Spaces {
     }
 
     public static void Run(string device, string path, WaitHandle stop) {
+        var state = new Snapshot();
+        long retryAfterMs = 0;
+        while (!stop.WaitOne(0)) {
+            try {
+                Poll(device, path, stop, state);
+                return;
+            } catch (OperationCanceledException) when (state.HasFrameAfter(retryAfterMs)) {
+                // Reopen and handshake once on a timeout. Only rearm after 15 s of
+                // polling on the new handle. Carry over the serial, never the keys.
+                state = state.NextSession();
+                retryAfterMs = 15000;
+            }
+        }
+    }
+
+    static void Poll(string device, string path, WaitHandle stop, Snapshot state) {
         using (var h = CreateFile(device, 0xc0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero)) {
             IntPtr data;
             if (h.IsInvalid || !HidD_GetPreparsedData(h, out data)) throw new IOException("No Q11");
@@ -117,7 +145,6 @@ public static class Q11Spaces {
                 request[1] = 2;
                 request[2] = 3;
                 var clock = Stopwatch.StartNew();
-                var state = new Snapshot();
                 long activeUntil = 0;
                 using (var idle = new IdleTimer())
                 using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1)) {
