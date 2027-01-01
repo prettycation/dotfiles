@@ -122,26 +122,38 @@ do
     end
   end
 
-  local function is_managed(key)
+  local function managed_target(key)
     local result = vim.system({
       "chezmoi", "managed", "--source", repo, "--config", config, "--destination", destination,
-      "--include", "files,symlinks", "--path-style", "source-relative",
+      "--include", "files,symlinks", "--path-style", "all", "--format", "json",
       "--skip-secrets", "--no-tty", "--refresh-externals=never",
     }, { text = true, stderr = false }):wait(5000)
     assert(result.code == 0 and result.signal == 0)
-    for relative in result.stdout:gmatch("[^\r\n]+") do
-      if relative:gsub("\\", "/"):lower() == key then
-        return true
+    for _, entry in pairs(vim.json.decode(result.stdout)) do
+      if entry.sourceRelative:gsub("\\", "/"):lower() == key then
+        return assert(entry.absolute)
       end
     end
-    return false
+  end
+
+  local function template_status(target)
+    -- apply --skip-secrets silently succeeds for skipped templates. cat reports
+    -- the skip even for nested includes and still accepts a valid empty render.
+    local result = vim.system({
+      "chezmoi", "cat", "--source", repo, "--config", config, "--destination", destination,
+      "--skip-secrets", "--no-tty", "--refresh-externals=never", target,
+    }, { stdout = false, text = true }):wait(5000)
+    if result.code == 124 or (result.stderr or ""):match(": skip template%s*$") then
+      return "pending"
+    end
+    assert(result.code == 0 and result.signal == 0)
   end
 
   local function apply_file(job)
     -- Snapshot before querying chezmoi so a concurrent save keeps its own marker.
     local old = previous_markers(job)
-    local checked, managed = pcall(is_managed, job.key)
-    if checked and not managed then
+    local checked, target = pcall(managed_target, job.key)
+    if checked and not target then
       clear_markers(old)
       return
     end
@@ -149,6 +161,13 @@ do
     if not checked then
       record(job, "failed")
       return
+    end
+    if vim.endswith(job.key, ".tmpl") then
+      local ok, status = pcall(template_status, target)
+      if not ok or status then
+        record(job, ok and status or "failed")
+        return
+      end
     end
 
     -- Keep normal dotfiles on chezmoi.nvim. Exclude hooks and vault lookups.
