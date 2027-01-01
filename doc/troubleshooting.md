@@ -82,12 +82,16 @@ Check `-SkipPSCompletions` and the `powershellCompletions` list in
 `manifests/windows.packages.json`. With entries to install, step 60 requires
 the PSCompletions module from `shell-workflow-cli` in a fresh `pwsh -NoProfile`
 session. Missing modules cause an error. With PSCompletions 8 or later,
-step 60 adds missing aliases to existing completions without reinstalling
-them. Older versions skip installed completions and support one alias.
+step 60 adds missing aliases to existing completions and reads the list back.
+If a requested alias is still missing, check write access to the module's
+`settings.json` before retrying. Older versions skip installed completions
+and support one alias.
 
 For an [export hook](manifests.md#generated-manifest-hooks) failure, run
 `Import-Module PSCompletions` and `psc list --json` on the exporting machine.
-Check `data.completions` and the alias array on each entry. For versions
+Check `data.completions` and the alias array on each entry. Check the version
+with `(Get-Command psc -Module PSCompletions -CommandType Function).Module.Version`.
+The startup script can appear separately as version 0.0. For versions
 before 8, inspect `psc list` instead. Changing that list alone does not
 trigger a refresh. Check the exported entries before rerunning the bootstrap.
 

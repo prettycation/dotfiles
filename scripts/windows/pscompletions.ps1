@@ -48,7 +48,9 @@ function ConvertTo-PscEntries($Rows, [switch]$JsonList, [switch]$Manifest) {
 }
 
 function Get-PscInventory {
-    $modern = (Get-Module PSCompletions | Select-Object -First 1).Version.Major -ge 8
+    # The startup script can appear as another PSCompletions module with version 0.0.
+    $command = Get-Command psc -Module PSCompletions -CommandType Function -ErrorAction Ignore
+    $modern = $command.Module.Version.Major -ge 8
     $arguments = @('list')
     if ($modern) { $arguments += '--json' }
     $global:LASTEXITCODE = 0

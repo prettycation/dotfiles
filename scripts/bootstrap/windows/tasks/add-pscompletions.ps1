@@ -72,13 +72,20 @@ function Add-PSCompletion($Item, $Inventory)
     if (-not $existing) { throw "psc add did not install $name." }
     $changed = $true
   }
+  $missing = @($aliases | Where-Object { $existing.alias -cnotcontains $_ })
+  if (-not $missing.Count) { return $changed }
+  foreach ($alias in $missing)
+  {
+    Invoke-CleanPwsh @('alias', 'add', $name, $alias)
+  }
+
+  # Module initialization can reset the exit code after a failed settings write.
+  $saved = (Invoke-CleanPwsh @('list')).Items | Where-Object completion -EQ $name
   foreach ($alias in $aliases)
   {
-    if ($existing.alias -ccontains $alias) { continue }
-    Invoke-CleanPwsh @('alias', 'add', $name, $alias)
-    $changed = $true
+    if ($saved.alias -cnotcontains $alias) { throw "psc did not save all requested aliases for $name." }
   }
-  return $changed
+  return $true
 }
 
 if (-not $PSBoundParameters.ContainsKey('Completions'))
