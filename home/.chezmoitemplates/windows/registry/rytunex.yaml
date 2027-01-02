@@ -1,5 +1,11 @@
 # RyTuneX 1.6.2. The backup selects groups. See doc/rytunex.md.
 # Each entry is [scope, key, name, value]. Quoted values are REG_SZ. {delete: Type} removes only a matching value.
+SMBv1:
+  entries:
+    - ['Machine', 'SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters', 'SMB1', 0]
+ClassicContextMenu:
+  # reg add without /v or /ve. Preserve any existing default value.
+  createUserKey: 'Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
 CrashDump:
   entries:
     - ['Machine', 'SYSTEM\CurrentControlSet\Control\CrashControl', 'CrashDumpEnabled', 3]

@@ -24,10 +24,11 @@ function Sync-RegistryValues {
     $seen = @{}
     $pending = foreach ($entry in $Entries) {
         $path = $entry.Path
-        $name = $entry.Name
+        $name = $entry['Name']
         $type = $entry.Type
-        if (!$path -or !$name -or $path -match '^HK|:|^\\|\\$|\\\\' -or
-            $type -cnotin 'DWORD','Binary','String' -or !$entry.ContainsKey('Value')) {
+        if (!$path -or $path -match '^HK|:|^\\|\\$|\\\\' -or
+            !(($type -ceq 'Key' -and $Scope -eq 'User' -and $entry.Count -eq 2) -or
+              ($name -and $type -cin 'DWORD','Binary','String' -and $entry.ContainsKey('Value')))) {
             throw "Invalid registry entry $path\$name"
         }
         $seen.Add("$path\$name", $true)
@@ -35,6 +36,10 @@ function Sync-RegistryValues {
         if ($Scope -eq 'User') {
             $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
             $key = @{ hDefKey = [uint32]2147483651; sSubKeyName = "$sid\$path" }
+        }
+        if ($type -eq 'Key') {
+            if ($null -eq (Invoke-RegistryProvider EnumValues $key -AllowMissing)) { $entry + @{ Key = $key } }
+            continue
         }
         $before = Get-RegistryData $key $name $type
         $target = $entry.Value
@@ -46,6 +51,11 @@ function Sync-RegistryValues {
     if ($CheckOnly) { return ($null -ne $pending) }
     foreach ($change in $pending) {
         $key = $change.Key
+        if ($change.Type -eq 'Key') {
+            $null = Invoke-RegistryProvider CreateKey $key
+            $null = Invoke-RegistryProvider EnumValues $key
+            continue
+        }
         $name = $change.Name
         $type = $change.Type
         $argsMap = $key + @{ sValueName = $name }

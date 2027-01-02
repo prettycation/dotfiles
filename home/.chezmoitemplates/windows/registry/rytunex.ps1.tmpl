@@ -22,6 +22,11 @@
 {{- $groups := include ".chezmoitemplates/windows/registry/rytunex.yaml" | fromYaml -}}
 {{- range $name, $group := $groups -}}
 {{- if get $enabled $name -}}
+{{- if hasKey $group "createUserKey" -}}
+{{- if eq $.scope "User" }}
+    @{ Path = '{{ $group.createUserKey | replace "'" "''" }}'; Type = 'Key' }
+{{- end -}}
+{{- else -}}
 {{- range $entry := $group.entries -}}
 {{- if ne (len $entry) 4 }}{{ fail "Invalid registry entry" }}{{ end -}}
 {{- $scope := index $entry 0 -}}
@@ -33,6 +38,7 @@
 {{- $string := kindIs "string" $value -}}
 {{- if and (not $remove) (not $string) (not (regexMatch "^[0-9]+$" (toString $value))) }}{{ fail "Invalid DWORD" }}{{ end }}
     @{ Path = '{{ index $entry 1 | replace "'" "''" }}'; Name = '{{ index $entry 2 | replace "'" "''" }}'; {{ if $remove }}Type = '{{ $value.delete }}'; Value = $null{{ else if $string }}Type = 'String'; Value = '{{ $value | replace "'" "''" }}'{{ else }}Type = 'DWORD'; Value = [uint32]{{ $value }}{{ end }} }
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

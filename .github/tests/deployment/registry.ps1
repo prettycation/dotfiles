@@ -51,6 +51,9 @@ function Expect-Failure($action, $match) {
     throw "Expected $match"
 }
 $e = @{ Path='Software\Example'; Name='Test'; Type='DWORD'; Value=[uint32]0 }
+$emptyKey = @{ Path='Software\Example'; Type='Key' }
+Expect-Failure { Sync-RegistryValues Machine $emptyKey } 'Invalid registry entry'
+Expect-Failure { Sync-RegistryValues User $emptyKey } 'EnumValues failed'
 Expect-Failure { Sync-RegistryValues Machine @($e,$e) } 'already|same key'
 Assert-That ((Sync-RegistryValues Machine $e -CheckOnly) -and !$state.Writes) 'preflight never writes'
 Sync-RegistryValues Machine $e
@@ -135,7 +138,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 54 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 56 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -170,9 +173,13 @@ $header
 "SystemProfile"=dword:00000001
 "AutoComplete"=dword:00000000
 "Stickers"=dword:00000000
+"ClassicContextMenu"=dword:00000000
+"SMBv1"=dword:00000000
+"SMBv2"=dword:00000001
 "@
 $optional = Render-Hook registry-user
 $performance = Render-Hook registry-machine
+Assert-That (($optional + $performance) -notmatch 'InprocServer32|LanmanServer') 'disabled menu and SMB1 ignore independent SMB2 switch'
 Assert-That ($optional.Contains('TaskbarAl') -and $optional.Contains('AutoEndTasks') -and !$optional.Contains('AutoSuggest')) 'explicit optional desktop groups'
 Assert-That ($performance.Contains('[uint32]4294967295') -and !$performance.Contains('EnableStickers')) 'unsigned network setting and disabled deletion'
 Write-Profile $header
@@ -186,12 +193,15 @@ foreach ($mode in @(@('false','false','false'),@('true','true','false'),@('true'
 $allUser = Render-Hook registry-user
 $allMachine = Render-Hook registry-machine
 $null = [scriptblock]::Create($allMachine)
-Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\\Services\\|\.DEFAULT|WindowsUpdate|AutoDownload') 'exclude sensitive targets'
+Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\.DEFAULT|WindowsUpdate|AutoDownload') 'exclude sensitive targets'
 
 Assert-That (($allUser + $allMachine) -notmatch 'TaskbarAl|AutoEndTasks|HwSchMode|SvcHostSplitDisable') 'saved zeros stay unmanaged'
 $complete = 'User\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete'
 $stickers = 'Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Stickers'
+$menu = 'User\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+$server = 'Machine\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'
 $store = @{}
+$store[$server] = @{ SMB2 = [uint32]1 }
 $store[$complete] = @{ 'Append Completion' = 'yes'; AutoSuggest = 'yes'; Other = 'keep' }
 $store[$stickers] = @{ EnableStickers = [uint32]1 }
 function Invoke-CimMethod($MethodName, $Arguments) {
@@ -202,6 +212,13 @@ function Invoke-CimMethod($MethodName, $Arguments) {
         $path = 'User\' + $path.Substring($sid.Length + 1)
     } elseif ($Arguments.hDefKey -eq 2147483650) { $path = "Machine\$path" }
     else { throw 'Unexpected hive' }
+    if ($path -match '\\Services\\' -and ($path -ne $server -or
+        ($MethodName -notin 'EnumValues','CreateKey' -and $Arguments.sValueName -ne 'SMB1'))) { throw 'Unexpected service target' }
+    if ($path -eq $menu) {
+        if ($MethodName -eq 'CreateKey') { $store.Add($path,@{}); return @{ReturnValue=0} }
+        if ($MethodName -ne 'EnumValues') { throw 'Unexpected menu value operation' }
+        if (!$store.ContainsKey($path)) { return @{ReturnValue=2} }
+    }
     if (!$store.ContainsKey($path)) { $store[$path] = @{} }
     $key = $store[$path]
     if ($MethodName -eq 'EnumValues') {
@@ -232,7 +249,12 @@ foreach ($pass in 1,2) {
     & ([scriptblock]::Create($allUser))
     & $applyMachine
 }
-Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 145) '143 profile writes plus WSB and one unrelated value'
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 147) '144 profile writes plus WSB and two unrelated values'
+Assert-That ($store[$server].SMB1 -is [uint32] -and $store[$server].SMB1 -eq 0 -and $store[$server].SMB2 -eq 1) 'disable server SMB1 only'
+Assert-That ($store.ContainsKey($menu) -and !$store[$menu].Count) 'create empty menu key once'
+$store[$menu][''] = 'existing.dll'
+& ([scriptblock]::Create($allUser))
+Assert-That ($store[$menu][''] -eq 'existing.dll') 'preserve existing default handler'
 Assert-That ($store[$complete].Count -eq 1 -and $store[$complete].Other -eq 'keep' -and !$store[$stickers].Count) 'delete only named values once'
 Assert-That ($store['Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Bluetooth'].AllowAdvertising -eq 0) 'Bluetooth DWORD zero is not deletion'
 Assert-That ($store['User\SOFTWARE\Microsoft\Windows\CurrentVersion\SearchSettings'].SafeSearchMode -eq 0) 'search preference is user scoped'

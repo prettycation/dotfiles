@@ -16,10 +16,10 @@ backup above. Keep the original UTF-16LE BOM and ASCII export syntax. Only
 For repeated names the last assignment wins. Zero or omission stops management
 without restoring previous values. Unknown switches cannot add registry targets.
 
-The current backup selects 51 of 54 mapped groups (66 user and 80 machine targets).
+The current backup selects 53 of 56 mapped groups (67 user and 81 machine targets).
 **Managed** covers the listed registry commands. **Partial** excludes some
-operations from 18 selected handlers. The other 17 switches have no mapping.
-Three of the 146 targets are named deletions. Missing values need no action.
+operations from 19 selected handlers. The other 15 switches have no mapping.
+The 148 targets comprise 144 value writes, one key creation and three named deletions. Missing values need no action.
 An unexpected registry type stops that scope before writes. No keys are deleted.
 The machine-wide Windows Search policy is independent of RyTuneX.
 
@@ -76,7 +76,7 @@ The table describes intended operations, not proof of their success on a host.
 | SettingSync | 1 | [DisableSettingSync](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1197) | Managed (Machine). DisableCredentialsSettingSync, DisableCredentialsSettingSyncUserOverride, DisableApplicationSettingSync, DisableApplicationSettingSyncUserOverride |
 | VoiceActivation | 1 | [DisableVoiceActivation](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1205) | Managed (Machine). LetAppsActivateWithVoice |
 | FindMyDevice | 1 | [DisableFindMyDevice](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1210) | Deferred. machine settings including AllowFindMyDevice, LocationSyncEnabled |
-| SMBv1 | 1 | [DisableSMBAsync](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L775) | Deferred. LanmanServer\Parameters\SMB1 = 0. Does not select SMBv2 |
+| SMBv1 | 1 | [DisableSMBAsync](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L775) | Managed (Machine). LanmanServer\Parameters\SMB1 = 0 disables SMB1 on the server only. Leaves SMB2 and the client unchanged |
 | WindowsDarkMode | 1 | [EnableWindowsDarkMode](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L709) | Partial (User). User theme values only. No Explorer restart |
 | HomeGroup | 1 | [DisableHomeGroup](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L636) | Partial (Machine). DisableHomeGroup policy alone. No service changes |
 | PrintService | 1 | [DisablePrintService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L656) | Deferred. Stops and disables Spooler |
@@ -88,9 +88,9 @@ The table describes intended operations, not proof of their success on a host.
 | FaxService | 1 | [DisableFaxService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1568) | Deferred. Stops and disables Fax |
 | InsiderService | 1 | [DisableInsiderService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1584) | Partial (Machine). PreviewBuilds policies and HideInsiderPage only. Leaves wisvc running if active |
 | CloudClipboard | 1 | [DisableCloudClipboard](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1619) | Partial (Machine + User). History only. Select ClipboardSync separately for cross-device behavior |
-| StickyKeys | 1 | [DisableStickyKeys](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1635) | Deferred. Replaces accessibility flags for StickyKeys, ToggleKeys and FilterKeys |
+| StickyKeys | 1 | [DisableStickyKeys](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1635) | Deferred. Replaces accessibility flags for StickyKeys, ToggleKeys and Keyboard Response |
 | EndTask | 1 | [EnableEndTask](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1969) | Managed. Explorer\Advanced\TaskbarDeveloperSettings\TaskbarEndTask = 1 |
-| ClassicContextMenu | 1 | [EnableClassicContextMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L734) | Deferred. Creates CLSID override and restarts Explorer |
+| ClassicContextMenu | 1 | [EnableClassicContextMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L734) | Partial (User). Creates the missing InprocServer32 key only. Preserves existing values and subkeys. No Explorer restart |
 | RecommendedSectionStartMenu | 1 | [DisableRecommendedSectionStartMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L191) | Partial (Machine). Explorer and PolicyManager Start policies only. No education override |
 | TaskbarToLeft | 0 | [AlignTaskbarToLeft](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1683) | Mapped (User). Skipped. TaskbarAl = 0 when selected |
 | SnapAssist | 1 | [DisableSnapAssist](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1693) | Managed (User). EnableSnapAssistFlyout, EnableSnapBar, DockMoving |

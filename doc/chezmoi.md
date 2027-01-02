@@ -501,7 +501,7 @@ changes. Review `chezmoi apply --dry-run --verbose` first.
 
 On persistent personal Windows desktops, the [RyTuneX backup](../assets/RyTuneX/RyTuneX_Backup.reg)
 selects reviewed groups from the [registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
-The current profile selects 51 groups, including 80 machine targets affecting all users.
+The current profile selects 53 groups, including 81 machine targets affecting all users.
 Review the [audit](rytunex.md) before applying. The hooks read switches only and
 never import the file. Setting a switch to zero or removing it leaves existing
 values in place. A change to the rendered entries triggers a new check on the
@@ -511,7 +511,7 @@ The machine registry hook replaces remove-wsb on Windows. Its first render
 checks the Windows Search dynamic content policy. It requests elevation only
 for pending changes and checks again in the elevated child. User preferences
 use the current SID without elevation. Registry entries use relative paths,
-typed values and explicit null for deletion. The shared StdRegProv helper
+typed values and explicit null for deletion. A createUserKey entry only creates a missing key. The shared StdRegProv helper
 checks types and reads back changes. Changes to the included helper invalidate
 the rendered hook. Client animations keep their own desktop-only hook because
 the session also requires a Windows API call.
