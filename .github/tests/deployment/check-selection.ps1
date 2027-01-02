@@ -23,3 +23,8 @@ Assert-Selection @("$apps/chezmoi-save.lua.tmpl",'.github/tests/deployment/saves
 Assert-Selection 'scripts/bootstrap/windows/tasks/add-pscompletions.ps1' 'completions'
 Assert-Selection '.github/tests/deployment/fixture.ps1' 'core,flow,windhawk,lazyvim,tacky,completions,saves,registry'
 Assert-Selection 'home/.chezmoitemplates/windows/registry/values.ps1' 'registry'
+Assert-Selection 'home/.chezmoitemplates/windows/services/rytunex.ps1' 'registry'
+Assert-Selection 'home/.chezmoitemplates/windows/services/maintenance.ps1' 'registry'
+Assert-Selection 'home/.chezmoitemplates/windows/scheduled-tasks/rytunex.ps1' 'registry'
+Assert-Selection 'home/.chezmoiscripts/windows/maintenance/run_onchange_after_rytunex.ps1.tmpl' 'registry'
+Assert-Selection 'scripts/windows/registry/restore-rytunex-maintenance.ps1' 'registry'

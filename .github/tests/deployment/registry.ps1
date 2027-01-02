@@ -1,6 +1,6 @@
 $windows = '.chezmoitemplates/windows'
 $hooks = '.chezmoiscripts/windows/registry'
-foreach ($part in 'registry','powershell') {
+foreach ($part in 'registry','powershell','services','scheduled-tasks') {
     [void][IO.Directory]::CreateDirectory("$homeDir/$windows")
     Copy-Item "$Repo/home/$windows/$part" "$homeDir/$windows" -Recurse
 }
@@ -9,6 +9,7 @@ $original = Get-Content "$Repo/assets/RyTuneX/RyTuneX_Backup.reg" -Raw
 function Write-Profile($text) { Write-Fixture $backup ("Windows Registry Editor Version 5.00`n`n" + $text) ([Text.Encoding]::Unicode) }
 Write-Fixture $backup $original ([Text.Encoding]::Unicode)
 function Render-Hook($name, $os = 'windows', $personal = 'true', $ephemeral = 'false', $headless = 'false') {
+    if ($name -eq 'rytunex') { $hooks = '.chezmoiscripts/windows/maintenance' }
     $file = "$Repo/home/$hooks/run_onchange_after_$name.ps1.tmpl"
     $text = (Get-Content $file -Raw).Replace('.chezmoi.os', """$os""").Replace('.personal', $personal).Replace('.ephemeral', $ephemeral).Replace('.headless', $headless)
     $result = $text | & chezmoi.exe @cm execute-template
@@ -138,7 +139,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 57 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 59 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -162,10 +163,10 @@ $header
 "FirefoxTelemetry"=dword:00000000
 "@
 $ai = (Render-Hook registry-user) + (Render-Hook registry-machine)
-foreach ($name in 'UseGamingCopilot','ShowRewriteButton','DisableAIFeatures','AllowCocreator','DisableImageCreator','AllowWindowsIntelligence','ComposeEnabled','GenAILocalFoundationalModelSettings','DisableAgentConnectors','EnableDynamicContentInSearchBox') {
+foreach ($name in 'UseGamingCopilot','ShowRewriteButton','DisableAIFeatures','AllowCocreator','DisableImageCreator','AllowWindowsIntelligence','ComposeEnabled','GenAILocalFoundationalModelSettings','DisableAgentConnectors','EnablePeopleProcessing','DisableSearchBoxSuggestions','EnableDynamicContentInSearchBox') {
     Assert-That ($ai.Contains($name)) "WindowsAI selects $name"
 }
-Assert-That ($ai -notmatch 'AppCaptureEnabled|HubsSidebarEnabled|EnablePeopleProcessing|AgentAllowed|IsEyeContactEnabled|DisableDefaultBrowserAgent') 'AI switch leaves unrelated preferences alone'
+Assert-That ($ai -notmatch 'AppCaptureEnabled|HubsSidebarEnabled|AgentAllowed|IsEyeContactEnabled|DisableDefaultBrowserAgent') 'AI switch leaves unrelated preferences alone'
 Write-Profile @"
 $header
 "TaskTimeouts"=dword:00000001
@@ -221,6 +222,10 @@ $stickers = 'Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Stickers'
 $menu = 'User\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
 $server = 'Machine\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'
 $store = @{}
+$access = 'User\Control Panel\Accessibility\'
+$store[$access+'StickyKeys'] = @{ Flags='1023' }
+$store[$access+'Keyboard Response'] = @{ Flags='126' }
+$store[$access+'ToggleKeys'] = @{ Flags='62' }
 $store[$server] = @{ SMB2 = [uint32]1 }
 $store[$complete] = @{ 'Append Completion' = 'yes'; AutoSuggest = 'yes'; Other = 'keep' }
 $store[$stickers] = @{ EnableStickers = [uint32]1 }
@@ -254,7 +259,10 @@ function Invoke-CimMethod($MethodName, $Arguments) {
             $key.Remove($n)
         }
         SetDWORDValue { $key.Add($n,$Arguments.uValue) }
-        SetStringValue { $key.Add($n,$Arguments.sValue) }
+        SetStringValue {
+            if ($n -eq 'Flags' -and $key[$n] -cne $Arguments.sValue) { $key[$n] = $Arguments.sValue }
+            else { $key.Add($n,$Arguments.sValue) }
+        }
         GetDWORDValue { return @{ReturnValue=0; uValue=$key[$n]} }
         GetStringValue { return @{ReturnValue=0; sValue=$key[$n]} }
         default { throw "Unexpected method $MethodName" }
@@ -269,7 +277,7 @@ foreach ($pass in 1,2) {
     & ([scriptblock]::Create($allUser))
     & $applyMachine
 }
-Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 147) '144 profile writes plus WSB and two unrelated values'
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 156) '153 profile writes plus WSB and two unrelated values'
 Assert-That ($store[$server].SMB1 -is [uint32] -and $store[$server].SMB1 -eq 0 -and $store[$server].SMB2 -eq 1) 'disable server SMB1 only'
 Assert-That ($store.ContainsKey($menu) -and !$store[$menu].Count) 'create empty menu key once'
 $store[$menu][''] = 'existing.dll'
@@ -293,3 +301,87 @@ Assert-That (@($store.Keys -like '*\VSCommon\*\SQM').Count -eq 3) 'only one VS r
 foreach ($version in 14..16) {
     Assert-That ($store["Machine\SOFTWARE\$($view)Microsoft\VSCommon\$version.0\SQM"].OptIn -eq 0) "VS $version SQM"
 }
+Assert-That ($store[$access+'StickyKeys'].Flags -ceq '1019' -and $store[$access+'Keyboard Response'].Flags -ceq '122' -and $store[$access+'ToggleKeys'].Flags -ceq '58') 'clear only hotkey flags'
+$store[$access+'StickyKeys'].Remove('Flags')
+& ([scriptblock]::Create($allUser))
+Assert-That (!$store[$access+'StickyKeys'].ContainsKey('Flags')) 'missing flags remain absent'
+$store[$access+'StickyKeys'].Flags = 'bad'
+Expect-Failure { & ([scriptblock]::Create($allUser)) } 'Invalid accessibility flags'
+Assert-That ($store['Machine\SOFTWARE\Microsoft\Settings\FindMyDevice'].LocationSyncEnabled -eq 0 -and
+    $store['Machine\SOFTWARE\Policies\Microsoft\FindMyDevice'].AllowFindMyDevice -eq 0 -and
+    $store['Machine\SOFTWARE\Policies\Microsoft\VisualStudio\Setup'].ConcurrentDownloads -eq 2) 'device location and VS downloads'
+Assert-That ($store['User\Software\Microsoft\OneDrive'].EnablePeopleProcessing -eq 0 -and
+    $store['User\Software\Policies\Microsoft\Windows\Explorer'].DisableSearchBoxSuggestions -eq 1 -and
+    $store['User\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'].ShowCopilotButton -eq 0) 'current user AI settings'
+
+foreach ($render in @((Render-Hook rytunex linux),(Render-Hook rytunex windows false),
+    (Render-Hook rytunex -headless true),(Render-Hook rytunex -ephemeral true))) {
+    Assert-That (!$render.Trim()) 'maintenance profile boundary'
+}
+$hook = Render-Hook rytunex
+$null = [scriptblock]::Create($hook)
+# Load only function definitions and selected groups. Never run the elevation block.
+. ([scriptblock]::Create($hook.Substring($hook.IndexOf('$serviceGroups ='),$hook.IndexOf('if (Get-MaintenancePlan $groups)')-$hook.IndexOf('$serviceGroups ='))))
+Assert-That ($groups.Count -eq 5 -and @($serviceGroups.Values | ForEach-Object { $_ }).Count -eq 5 -and
+    @($taskGroups.Values | ForEach-Object { $_ }).Count -eq 5) 'reviewed groups and target counts'
+& {
+    function Get-CimInstance($ClassName,$Filter,$ErrorAction) {
+        if ($Filter -ne "Name='Fax'") { throw 'unexpected service query' }
+        @{ State='Running'; StartMode='Auto'; DelayedAutoStart=$true }
+    }
+    $sample = Get-ManagedServiceState Fax
+    Assert-That ($sample.Mode -eq 'delayed-auto' -and $sample.Running) 'detect delayed service startup'
+    $fake = [pscustomobject]@{ Enabled=$true }
+    function Get-ManagedTask($Path) { $fake }
+    Set-ManagedTaskEnabled $taskGroups.FirefoxTelemetry[0] $false
+    Assert-That (!$fake.Enabled) 'verify task enabled flag through adapter'
+}
+$restoreFile = "$Repo/scripts/windows/registry/restore-rytunex-maintenance.ps1"
+$null = [scriptblock]::Create((Get-Content $restoreFile -Raw))
+Assert-That ((Get-Content $restoreFile -Raw).Contains('$PSCmdlet.ShouldProcess(')) 'guard recovery with WhatIf'
+$services = @{}
+$tasks = @{}
+$snapshots = @{}
+$changes = [Collections.Generic.List[string]]::new()
+function Get-OriginalState($Id) { $snapshots[$Id] }
+function Save-OriginalState($Id,$State) { if (!$snapshots.ContainsKey($Id)) { $snapshots[$Id] = $State } }
+function Get-ManagedServiceState($Name) { $services[$Name] }
+function Get-ManagedTask($Path) { if ($deny) { throw 'access denied' }; $tasks[$Path] }
+function Set-ManagedServiceState($State) { $changes.Add($State.Name); $services[$State.Name] = $State }
+function Set-ManagedTaskEnabled($Path,$Enabled) { $changes.Add($Path); $tasks[$Path].Enabled = $Enabled }
+$deny = $false
+Assert-That (!(Get-MaintenancePlan $groups)) 'absent targets need no elevation'
+$services.Fax = @{ Name='Fax'; Mode='delayed-auto'; Running=$true }
+$agent = $taskGroups.FirefoxTelemetry[0]
+$tasks[$agent] = @{ Enabled=$true }
+$tasks[$agent+'-other'] = @{ Enabled=$true }
+$deny = $true
+Expect-Failure { Invoke-MaintenancePlan @(Get-MaintenancePlan $groups) } 'access denied'
+Assert-That (!$changes.Count -and !$snapshots.Count) 'complete preflight before mutation'
+$deny = $false
+$snapshots['Service/Fax'] = @{ Mode='disabled'; Running=$true }
+Expect-Failure { Get-MaintenancePlan $groups } 'Invalid backup'
+$snapshots.Clear()
+Expect-Failure {
+    function Save-OriginalState($Id,$State) { if ($Id -like 'Task/*') { throw 'backup failed' } }
+    Invoke-MaintenancePlan @(Get-MaintenancePlan $groups)
+} 'backup failed'
+Assert-That (!$changes.Count) 'failed snapshot prevents all changes'
+foreach ($iteration in 1,2) { Invoke-MaintenancePlan @(Get-MaintenancePlan $groups) }
+Assert-That ($changes.Count -eq 2 -and $snapshots.Count -eq 2 -and !$tasks[$agent].Enabled -and
+    $tasks[$agent+'-other'].Enabled -and $services.Fax.Mode -eq 'disabled' -and !$services.Fax.Running) 'disable once by exact name'
+$services.Fax.Mode = 'demand'
+Invoke-MaintenancePlan @(Get-MaintenancePlan $groups)
+$snapshots['Service/Other'] = @{ Mode='auto'; Running=$true }
+foreach ($iteration in 1,2) { Invoke-MaintenancePlan @(Get-MaintenancePlan -Restore) -Restore }
+Assert-That ($changes.Count -eq 5 -and $services.Fax.Mode -eq 'delayed-auto' -and $services.Fax.Running -and $tasks[$agent].Enabled) 'restore original state once'
+Write-Profile @"
+$header
+"FaxService"=dword:00000001
+"FaxService"=dword:00000000
+"Other"=dword:00000001
+"FirefoxTelemetry"=dword:00000001
+"@
+$filtered = (Render-Hook rytunex) -split '\$groups = @\('
+Assert-That ($filtered[-1].Contains("'FirefoxTelemetry'") -and $filtered[-1] -notmatch 'FaxService|NvidiaTelemetry|Other') 'only selected groups reach maintenance'
+Write-Fixture $backup $original ([Text.Encoding]::Unicode)

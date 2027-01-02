@@ -1,30 +1,23 @@
-{{- /* Only read switch names. Paths, types and data come from the reviewed catalog. */ -}}
-{{- $raw := include (joinPath .root "assets/RyTuneX/RyTuneX_Backup.reg") -}}
-{{- if not (hasPrefix "\xff\xfe" $raw) }}{{ fail "Expected RyTuneX UTF-16LE export with BOM" }}{{ end -}}
-{{- $bytes := substr 2 -1 $raw -}}
-{{- if not (regexMatch "^(?:[\t\r\n -~]\\x00)+$" $bytes) }}{{ fail "Unexpected RyTuneX export encoding" }}{{ end -}}
-{{- $text := replace "\x00" "" $bytes -}}
-{{- if not (hasPrefix "Windows Registry Editor Version 5.00\n" (replace "\r\n" "\n" $text)) }}{{ fail "Expected RyTuneX registry header" }}{{ end -}}
-{{- $found := false -}}
-{{- $enabled := dict -}}
-{{- $active := false -}}
-{{- range $line := splitList "\n" $text -}}
-{{- $line = trim $line -}}
-{{- if hasPrefix "[" $line -}}
-{{- $active = eq $line "[HKEY_LOCAL_MACHINE\\SOFTWARE\\RyTuneX\\Optimizations]" -}}
-{{- $found = or $found $active -}}
-{{- else if and $active (regexMatch "^\"[A-Za-z0-9_]+\"=" $line) -}}
-{{- $name := index (splitList "\"" $line) 1 -}}
-{{- $_ := set $enabled $name (eq $line (printf "\"%s\"=dword:00000001" $name)) -}}
-{{- end -}}
-{{- end -}}
-{{- if not $found }}{{ fail "Missing RyTuneX Optimizations section" }}{{ end -}}
+{{- $enabled := includeTemplate "windows/registry/switches.tmpl" . | fromJson -}}
 {{- $groups := include ".chezmoitemplates/windows/registry/rytunex.yaml" | fromYaml -}}
 {{- /* Deduplicate identical YAML aliases. Conflicting data still fails preflight. */ -}}
 {{- $seen := dict -}}
 {{- range $name, $group := $groups -}}
 {{- if get $enabled $name -}}
-{{- if hasKey $group "createUserKey" -}}
+{{- if hasKey $group "accessibilityKeys" -}}
+{{- if eq $.scope "User" -}}
+{{- range $feature := $group.accessibilityKeys }}
+    @{ Path = 'Control Panel\Accessibility\{{ $feature }}'; Name = 'Flags'; Type = 'String'; Value = {
+        param($flags)
+        if ($null -eq $flags) { return }
+        if ($flags -notmatch '^[0-9]+$') { throw 'Invalid accessibility flags' }
+        $bits = [uint32]$flags
+        if ($bits -band 4) { return [string]($bits - 4) }
+        return $flags
+    } }
+{{- end -}}
+{{- end -}}
+{{- else if hasKey $group "createUserKey" -}}
 {{- if eq $.scope "User" }}
     @{ Path = '{{ $group.createUserKey | replace "'" "''" }}'; Type = 'Key' }
 {{- end -}}

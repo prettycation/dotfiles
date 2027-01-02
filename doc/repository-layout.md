@@ -9,6 +9,7 @@
 │   │   ├── export/               # generated manifest export hooks
 │   │   └── remove/               # Windows cleanup/remove hooks
 │   ├── .chezmoitemplates/        # shared template fragments
+│   │   └── windows/              # includes registry, services and scheduled-tasks fragments
 │   ├── AppData/Local/Packages/   # Windows app data managed through chezmoi
 │   ├── Documents/                # Windows PowerShell profiles and user scripts
 │   ├── dot_cache/                # files mapped to ~/.cache

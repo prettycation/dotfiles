@@ -55,6 +55,11 @@ $selected = switch -Wildcard ($Paths) {
     'scripts/windows/pscompletions.ps1' { 'completions' }
     'scripts/bootstrap/windows/*pscompletions*' { 'completions' }
     'home/.chezmoiscripts/windows/export/*pscompletions*' { 'completions' }
+    'home/.chezmoitemplates/windows/services/rytunex.ps1' { 'registry' }
+    'home/.chezmoitemplates/windows/services/maintenance.ps1' { 'registry' }
+    'home/.chezmoitemplates/windows/scheduled-tasks/rytunex.ps1' { 'registry' }
+    'home/.chezmoiscripts/windows/maintenance/run_onchange_after_rytunex.ps1.tmpl' { 'registry' }
+    'scripts/windows/registry/restore-rytunex-maintenance.ps1' { 'registry' }
     'assets/RyTuneX/*.reg' { 'registry' }
     'doc/rytunex.md' { 'registry' }
     'manifests/windows.packages.json' { 'completions' }

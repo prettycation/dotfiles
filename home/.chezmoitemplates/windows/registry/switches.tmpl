@@ -1,0 +1,22 @@
+{{- /* Only read switch names. Paths, types and data come from the reviewed catalog. */ -}}
+{{- $raw := include (joinPath .root "assets/RyTuneX/RyTuneX_Backup.reg") -}}
+{{- if not (hasPrefix "\xff\xfe" $raw) }}{{ fail "Expected RyTuneX UTF-16LE export with BOM" }}{{ end -}}
+{{- $bytes := substr 2 -1 $raw -}}
+{{- if not (regexMatch "^(?:[\t\r\n -~]\\x00)+$" $bytes) }}{{ fail "Unexpected RyTuneX export encoding" }}{{ end -}}
+{{- $text := replace "\x00" "" $bytes -}}
+{{- if not (hasPrefix "Windows Registry Editor Version 5.00\n" (replace "\r\n" "\n" $text)) }}{{ fail "Expected RyTuneX registry header" }}{{ end -}}
+{{- $found := false -}}
+{{- $enabled := dict -}}
+{{- $active := false -}}
+{{- range $line := splitList "\n" $text -}}
+{{- $line = trim $line -}}
+{{- if hasPrefix "[" $line -}}
+{{- $active = eq $line "[HKEY_LOCAL_MACHINE\\SOFTWARE\\RyTuneX\\Optimizations]" -}}
+{{- $found = or $found $active -}}
+{{- else if and $active (regexMatch "^\"[A-Za-z0-9_]+\"=" $line) -}}
+{{- $name := index (splitList "\"" $line) 1 -}}
+{{- $_ := set $enabled $name (eq $line (printf "\"%s\"=dword:00000001" $name)) -}}
+{{- end -}}
+{{- end -}}
+{{- if not $found }}{{ fail "Missing RyTuneX Optimizations section" }}{{ end -}}
+{{- toJson $enabled -}}

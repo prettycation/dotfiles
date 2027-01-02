@@ -76,6 +76,7 @@ EdgeTelemetry:
     - ['User', 'SOFTWARE\Policies\Microsoft\Edge', 'SpotlightExperiencesAndRecommendationsEnabled', 0]
 VisualStudioTelemetry:
   entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Setup', 'ConcurrentDownloads', 2]
     - ['User', 'Software\Microsoft\VisualStudio\Telemetry', 'TurnOffSwitch', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Feedback', 'DisableFeedbackDialog', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Feedback', 'DisableEmailInput', 1]
@@ -92,6 +93,8 @@ ChromeTelemetry:
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'DeviceMetricsReportingEnabled', 0]
 WindowsAI:
   entries:
+    - ['User', 'Software\Microsoft\OneDrive', 'EnablePeopleProcessing', 0]
+    - ['User', 'Software\Policies\Microsoft\Windows\Explorer', 'DisableSearchBoxSuggestions', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Search', 'EnableDynamicContentInSearchBox', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\GameBar', 'UseGamingCopilot', 0]
     - ['User', 'Software\Microsoft\Notepad', 'ShowRewriteButton', 0]
@@ -195,6 +198,7 @@ EdgeDiscoverBar:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'WebWidgetAllowed', 0]
 CoPilotAI:
   entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ShowCopilotButton', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot', 'TurnOffWindowsCopilot', 1]
     - ['User', 'Software\Policies\Microsoft\Windows\WindowsCopilot', 'TurnOffWindowsCopilot', 1]
 WindowsRecall:
@@ -283,3 +287,9 @@ SystemProfile:
     - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'Scheduling Category', 'High']
     - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'SFIO Priority', 'High']
     - ['Machine', 'SYSTEM\CurrentControlSet\Control\GraphicsDrivers', 'HwSchMode', 2]
+FindMyDevice:
+  entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\FindMyDevice', 'AllowFindMyDevice', 0]
+    - ['Machine', 'SOFTWARE\Microsoft\Settings\FindMyDevice', 'LocationSyncEnabled', 0]
+StickyKeys:
+  accessibilityKeys: [StickyKeys, Keyboard Response, ToggleKeys]
