@@ -199,7 +199,7 @@ $header
         Assert-That ([regex]::Matches($rendered, "Name = '$target'").Count -eq [int]($mask -ne 0)) "$target selection $mask"
         if ($left -eq 'Drivers') {
             Assert-That ($rendered.Contains("Name = 'AllowTelemetry'") -eq ($mask -ge 2)) 'drivers alone do not select diagnostic policy'
-            Assert-That ($rendered -notmatch 'ExcludeWUDrivers|DriverSearching') 'leave driver updates intact'
+            Assert-That ($rendered -notmatch 'DriverSearching') 'leave driver search intact'
         }
     }
 }
@@ -214,7 +214,7 @@ foreach ($mode in @(@('false','false','false'),@('true','true','false'),@('true'
 $allUser = Render-Hook registry-user
 $allMachine = Render-Hook registry-machine
 $null = [scriptblock]::Create($allMachine)
-Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\.DEFAULT|WindowsUpdate|AutoDownload') 'exclude sensitive targets'
+Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\.DEFAULT|AutoDownload') 'exclude sensitive targets'
 
 Assert-That (($allUser + $allMachine) -notmatch 'TaskbarAl|AutoEndTasks|HwSchMode|SvcHostSplitDisable') 'saved zeros stay unmanaged'
 $complete = 'User\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete'
@@ -268,6 +268,30 @@ function Invoke-CimMethod($MethodName, $Arguments) {
         default { throw "Unexpected method $MethodName" }
     }
     @{ReturnValue=0}
+}
+Assert-That ($single.Contains('TargetReleaseVersionInfo') -and $allMachine.Contains('TargetReleaseVersionInfo')) 'update policy independent of backup'
+Assert-That ($baselineMachine -notmatch 'WindowsUpdate') 'no update policy outside personal persistent desktops'
+& {
+    $store = @{}
+    function Get-CimInstance { @{ PartOfDomain = $false } }
+    $version = 'Machine\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $wu = 'Machine\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+    $au = "$wu\AU"
+    $store[$version] = @{ CurrentBuildNumber='26200'; DisplayVersion='25H2'; EditionID='Professional' }
+    $store[$wu] = @{ DisableWindowsUpdateAccess=1; DoNotConnectToWindowsUpdateInternetLocations=1; AllowOptionalContent=2 }
+    $store[$au] = @{ NoAutoUpdate=1; AUOptions=1; NoAutoRebootWithLoggedOnUsers=1; UseWUServer=1 }
+    $policy = [scriptblock]::Create((Get-Content "$homeDir/$windows/registry/windows-update.ps1" -Raw))
+    Assert-That (!(& $policy)) 'skip WSUS clients'
+    $store[$au].Remove('UseWUServer')
+    $store[$version].DisplayVersion = ''
+    Assert-That (!(& $policy)) 'never unblock without a release'
+    $store[$version].DisplayVersion = '25H2'
+    $targets = @(& $policy)
+    Sync-RegistryValues Machine $targets
+    Assert-That (!(Sync-RegistryValues Machine $targets -CheckOnly)) 'update policy converges'
+    Assert-That ($store[$wu].ProductVersion -eq 'Windows 11' -and $store[$wu].TargetReleaseVersionInfo -eq '25H2' -and $store[$wu].TargetReleaseVersion -eq 1) 'pin installed release'
+    Assert-That ($store[$wu].ExcludeWUDriversInQualityUpdate -eq 1 -and $store[$wu].ContainsKey('SetAllowOptionalContent') -and $store[$wu].SetAllowOptionalContent -eq 0 -and $store[$wu].Count -eq 5) 'exclude drivers and previews and clear access blocks'
+    Assert-That ($store[$au].Count -eq 1 -and $store[$au].NoAutoRebootWithLoggedOnUsers -eq 1) 'restore automatic defaults without changing reboot preferences'
 }
 # Evaluate only the machine declarations, never the elevation wrapper.
 $start = $allMachine.IndexOf('$entries = @(')

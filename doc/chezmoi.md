@@ -499,6 +499,34 @@ changes. Review `chezmoi apply --dry-run --verbose` first.
 
 ## Windows registry
 
+The machine hook also manages Windows Update independently of RyTuneX on
+persistent personal Windows 11 Pro/Pro N desktops (build 22621 or newer).
+It skips domain and WSUS clients. Do not apply on MDM-managed devices.
+Back up the WindowsUpdate policy key and its AU subkey before applying.
+The hook pins the installed DisplayVersion, excludes drivers from quality
+updates and disables optional previews. It removes DisableWindowsUpdateAccess,
+DoNotConnectToWindowsUpdateInternetLocations, AUOptions and NoAutoUpdate to
+restore automatic servicing defaults. It leaves reboot preferences, services,
+tasks and Store settings alone. No update scan or installation is requested.
+The [release target](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-update#targetreleaseversion)
+only applies through end of service. [Windows 11 Pro 24H2](https://learn.microsoft.com/en-us/lifecycle/products/windows-11-home-and-pro)
+ended support on 2026-10-13. The pin cannot extend patch availability.
+After a manual upgrade, an unchanged onchange hook will not run on a normal
+apply. From the active checkout, render the machine hook to a temporary
+file in PowerShell, review all machine policies and run the file only if
+they are still wanted. This refreshes the target from the installed release.
+
+```powershell
+$hook = 'home/.chezmoiscripts/windows/registry/run_onchange_after_registry-machine.ps1.tmpl'
+$file = Join-Path $env:TEMP ("registry-machine-{0}.ps1" -f [guid]::NewGuid())
+Get-Content -Raw $hook | chezmoi execute-template | Set-Content -Encoding utf8 $file
+if ($LASTEXITCODE -ne 0) { throw 'Machine hook rendering failed' }
+Get-Content $file
+# After review
+pwsh -NoProfile -File $file
+Remove-Item -LiteralPath $file
+```
+
 On persistent personal Windows desktops, the [RyTuneX backup](../assets/RyTuneX/RyTuneX_Backup.reg)
 selects reviewed groups from the [registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
 The current profile selects 58 groups, including 84 machine registry targets affecting all users.
