@@ -4,9 +4,9 @@ foreach ($part in 'registry','powershell') {
     [void][IO.Directory]::CreateDirectory("$homeDir/$windows")
     Copy-Item "$Repo/home/$windows/$part" "$homeDir/$windows" -Recurse
 }
-function Render-Hook($name, $os = 'windows', $personal = 'true') {
+function Render-Hook($name, $os = 'windows', $personal = 'true', $ephemeral = 'false', $headless = 'false') {
     $file = "$Repo/home/$hooks/run_onchange_after_$name.ps1.tmpl"
-    $text = (Get-Content $file -Raw).Replace('.chezmoi.os', """$os""").Replace('.personal', $personal).Replace('.ephemeral','false')
+    $text = (Get-Content $file -Raw).Replace('.chezmoi.os', """$os""").Replace('.personal', $personal).Replace('.ephemeral', $ephemeral).Replace('.headless', $headless)
     $result = $text | & chezmoi.exe @cm execute-template
     if ($LASTEXITCODE) { throw "Failed to render $name" }
     $result | Out-String
@@ -79,3 +79,45 @@ function Invoke-CimMethod($MethodName, $Arguments) {
 }
 & ([scriptblock]::Create($animation.Substring($animation.IndexOf('$sid ='))))
 Assert-That (($state.Data -join ',') -eq '158,30,7,128,18,8,6,4') 'animation preserves unrelated bits'
+
+$userHook = Render-Hook registry-user
+Assert-That ($userHook.Contains('# registry fixture')) 'user hook tracks helper changes'
+Assert-That (!(Render-Hook registry-user linux).Trim()) 'exclude non-Windows'
+Assert-That (!(Render-Hook registry-user windows false).Trim()) 'exclude nonpersonal desktops'
+Assert-That (!(Render-Hook registry-user -headless true).Trim()) 'exclude headless'
+Assert-That (!(Render-Hook registry-user -ephemeral true).Trim()) 'exclude ephemeral'
+$expected = @(
+    'Explorer\Advanced:DisallowShaking=1'
+    'Explorer\Advanced\TaskbarDeveloperSettings:TaskbarEndTask=1'
+    'Feeds:ShellFeedsTaskbarViewMode=2'
+    'Explorer\Advanced\People:PeopleBand=0'
+    'Explorer\Advanced:TaskbarMn=0'
+)
+$prefix = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value + '\Software\Microsoft\Windows\CurrentVersion\'
+$writes = @{}
+function Invoke-CimMethod($MethodName, $Arguments) {
+    $path = $Arguments.sSubKeyName
+    if ($Arguments.hDefKey -ne 2147483651 -or !$path.StartsWith($prefix)) { throw 'Unexpected registry scope' }
+    if ($MethodName -eq 'EnumValues') {
+        $names = @($writes.Keys | Where-Object { $writes[$_].StartsWith($path.Substring($prefix.Length) + ':') })
+        return @{ReturnValue=0; sNames=$names; Types=@(4) * $names.Count}
+    }
+    $name = $Arguments.sValueName
+    switch ($MethodName) {
+        CreateKey {}
+        SetDWORDValue { $writes.Add($name, ($path.Substring($prefix.Length) + ':' + $name + '=' + $Arguments.uValue)) }
+        GetDWORDValue { return @{ReturnValue=0; uValue=[uint32]($writes[$name].Split('=')[-1])} }
+        default { throw "Unexpected user method $MethodName" }
+    }
+    @{ReturnValue=0}
+}
+$applyUser = [scriptblock]::Create($userHook)
+& $applyUser
+& $applyUser
+Assert-That (!(Compare-Object $expected @($writes.Values))) 'exact desktop allowlist and no repeat writes'
+
+$profile = Get-Content "$Repo/assets/RyTuneX/RyTuneX_Backup.reg"
+$rows = Get-Content "$Repo/doc/rytunex.md"
+$settings = @($profile -match '^"' | ForEach-Object { $_ -replace '^"(\w+)"=(?:dword:0*([01])|"(\w+)")$', '$1=$2$3' })
+$review = @($rows -match '^\| \w+ \| (0|1|Disabled) \|' | ForEach-Object { $_ -replace '^\| (\w+) \| (\w+) \|.*$', '$1=$2' })
+Assert-That ($settings.Count -eq 71 -and !(Compare-Object $settings $review -CaseSensitive)) 'review each saved option and value'

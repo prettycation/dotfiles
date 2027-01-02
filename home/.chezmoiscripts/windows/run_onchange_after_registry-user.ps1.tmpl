@@ -1,0 +1,15 @@
+{{- if and (eq .chezmoi.os "windows") .personal (not .headless) (not .ephemeral) -}}
+$ErrorActionPreference = 'Stop'
+{{ includeTemplate "windows/registry/values.ps1" . }}
+
+# Reviewed against RyTuneX v1.6.2. See doc/rytunex.md before extending.
+$current = 'Software\Microsoft\Windows\CurrentVersion'
+$advanced = "$current\Explorer\Advanced"
+Sync-RegistryValues User @(
+    @{ Path = $advanced; Name = 'DisallowShaking'; Type = 'DWORD'; Value = [uint32]1 }
+    @{ Path = "$advanced\TaskbarDeveloperSettings"; Name = 'TaskbarEndTask'; Type = 'DWORD'; Value = [uint32]1 }
+    @{ Path = "$current\Feeds"; Name = 'ShellFeedsTaskbarViewMode'; Type = 'DWORD'; Value = [uint32]2 }
+    @{ Path = "$advanced\People"; Name = 'PeopleBand'; Type = 'DWORD'; Value = [uint32]0 }
+    @{ Path = $advanced; Name = 'TaskbarMn'; Type = 'DWORD'; Value = [uint32]0 }
+)
+{{- end -}}

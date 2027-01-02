@@ -485,6 +485,11 @@ carefully before applying on a machine with existing configuration.
 
 ## Windows registry
 
+The [RyTuneX profile audit](rytunex.md) lists the five Explorer and taskbar
+preferences applied by registry-user on persistent personal Windows desktops.
+The original backup is never imported. Changes to the rendered hook trigger
+a new check on the next script-enabled apply.
+
 The machine registry hook replaces remove-wsb on Windows. Its first render
 checks the Windows Search dynamic content policy. It requests elevation only
 for pending changes and checks again in the elevated child. User preferences
