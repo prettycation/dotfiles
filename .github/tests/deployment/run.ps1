@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([ValidateSet('config','scoop','core','flow','windhawk','lazyvim','tacky','completions','saves')]
-    [string[]]$Suite = @('config','scoop','completions','saves'))
+param([ValidateSet('config','scoop','core','flow','windhawk','lazyvim','tacky','completions','saves','registry')]
+    [string[]]$Suite = @('config','scoop','completions','saves','registry'))
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'The deployment tests require Windows.' }

@@ -1,0 +1,17 @@
+{{- if eq .chezmoi.os "windows" -}}
+{{ includeTemplate "windows/powershell/uac-self-elevate.ps1.tmpl" (dict "TaskName" "registry-machine" "Mode" "terminal" "DeferElevation" true) }}
+{{ includeTemplate "windows/registry/values.ps1" . }}
+
+$entries = @(
+    @{
+        Path = 'SOFTWARE\Policies\Microsoft\Windows\Windows Search'
+        Name = 'EnableDynamicContentInWSB'
+        Type = 'DWORD'
+        Value = [uint32]0
+    }
+)
+if (Sync-RegistryValues Machine $entries -CheckOnly) {
+    Invoke-SelfElevatedIfNeeded
+    Sync-RegistryValues Machine $entries
+}
+{{- end -}}

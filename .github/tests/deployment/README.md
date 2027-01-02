@@ -22,6 +22,7 @@ assertion stops the run with a nonzero exit code.
 | flow | Repository JSON, simulated Flow process state, conflicts, local deletion, runtime detection and private refresh. |
 | windhawk | Repository INI files, style conflicts, no-op writes and index gaps. |
 | completions | Real bootstrap child processes with an offline PSCompletions module and legacy inventory data. |
+| registry | In-memory registry operations, scope, elevation preflight, hook rendering and animation bits. |
 | saves | Headless Neovim save events and real chezmoi commands with a stand-in for the plugin adapter. |
 
 Use `-Suite scoop` for core, flow and windhawk, or `-Suite config` for lazyvim and tacky.
@@ -32,7 +33,7 @@ An Ubuntu job runs `check-selection.ps1` and compares the PR merge commit to
 its base or the main push to its previous commit. Linux-only and documentation
 changes start no Windows deployment jobs. Each selected suite runs separately.
 Manual runs, missing base commits and changes to the runner or workflow run
-all seven suites. The existing bootstrap workflow has separate rules.
+all suites. The existing bootstrap workflow has separate rules.
 
 For example, editing Flow settings selects flow alone. Editing the shared
 merge policy selects flow and windhawk. Update `select.ps1` and

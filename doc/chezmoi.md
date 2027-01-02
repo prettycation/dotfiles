@@ -482,3 +482,14 @@ token.
 `home/.chezmoiremove.tmpl` is currently an empty placeholder for future
 conditional cleanup/removal rules. If removal rules are added later, review them
 carefully before applying on a machine with existing configuration.
+
+## Windows registry
+
+The machine registry hook replaces remove-wsb on Windows. Its first render
+checks the Windows Search dynamic content policy. It requests elevation only
+for pending changes and checks again in the elevated child. User preferences
+use the current SID without elevation. Registry entries use relative paths,
+typed values and explicit null for deletion. The shared StdRegProv helper
+checks types and reads back changes. Changes to the included helper invalidate
+the rendered hook. Client animations keep their own desktop-only hook because
+the session also requires a Windows API call.
