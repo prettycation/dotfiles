@@ -9,6 +9,7 @@
 ## Temporary Files and Cleanup
 
 - Prefer in-memory checks. When files are necessary, use a dedicated temporary directory outside the repository where practical. Track what you create, including files written elsewhere.
+- Before discarding a temporary test, assess its value as a regression test. If it reliably catches an important failure, runs in isolation, and is easy to maintain, recommend adding it to the existing CI suite. Explain what it would catch and get user approval before adding persistent tests or changing CI workflows.
 - After verifying the result, stop temporary processes you started and remove your disposable downloads, extracted files, test scripts, logs, temporary configurations, backups, and empty directories. Never sweep a shared temporary directory.
 - Preserve user files, deliverables, anything the user asked to keep, and backups still needed for rollback. Leave anything of uncertain ownership untouched.
 - Use `git worktree remove` for temporary worktrees you created only after the work is saved elsewhere, the tree is clean, and nothing still depends on it.

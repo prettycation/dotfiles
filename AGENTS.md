@@ -27,5 +27,6 @@ When changing a dotfile, check where it applies and how it is deployed. Read the
 - Check `chezmoi source-path` against the checkout before previewing or deploying. For `exact_` directories, review target-only files that an apply would remove.
 - Preview the affected targets or render the relevant hook first. A file-only apply skips deployment hooks. Before a full apply, check which startup, cleanup, installation, and export scripts would run.
 - `run_onchange` compares the rendered script hash. Even a shell or PowerShell comment can trigger a rerun. For template-only notes, use `{{/* ... */}}` and check that the rendered bytes stay the same.
-- Keep one-off validation scripts in the Codex temporary directory outside the repository. Add persistent tests or CI checks only when requested.
+- Keep one-off validation scripts in the Codex temporary directory outside the repository. Before cleanup, check the [bootstrap workflow](.github/workflows/bootstrap.yml) and [Windows deployment suites](.github/tests/deployment/README.md) for relevant coverage. If a regression could slip through, explain the gap and recommend a case for the closest existing suite.
+- Get user approval before adding persistent tests or changing CI. Reuse the suite's fixtures and runner. Verify that changes to the affected paths select the test in CI.
 
