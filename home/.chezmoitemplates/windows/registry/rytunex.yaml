@@ -1,5 +1,5 @@
 # RyTuneX 1.6.2. The backup selects groups. See doc/rytunex.md.
-# Each entry is [scope, key, name, value]. Quoted values are REG_SZ.
+# Each entry is [scope, key, name, value]. Quoted values are REG_SZ. {delete: Type} removes only a matching value.
 CrashDump:
   entries:
     - ['Machine', 'SYSTEM\CurrentControlSet\Control\CrashControl', 'CrashDumpEnabled', 3]
@@ -47,6 +47,9 @@ FeedbackNotifications:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'DoNotShowFeedbackNotifications', 1]
 TelemetryServices:
   entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\SQMClient\Windows', 'CEIPEnable', 0]
+    - ['Machine', 'SOFTWARE\Microsoft\PolicyManager\current\device\System', 'AllowExperimentation', 0]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'PublishUserActivities', 0]
     - ['User', 'Software\Microsoft\Siuf\Rules', 'NumberOfSIUFInPeriod', 0]
 EdgeTelemetry:
   entries:
@@ -151,6 +154,7 @@ CloudClipboard:
     - ['Machine', 'Software\Microsoft\Clipboard', 'EnableClipboardHistory', 0]
 RecommendedSectionStartMenu:
   entries:
+    - ['Machine', 'SOFTWARE\Microsoft\PolicyManager\current\device\Start', 'HideRecommendedSection', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Explorer', 'HideRecommendedSection', 1]
 SnapAssist:
   entries:
@@ -213,3 +217,46 @@ MyPeople:
 Chat:
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarMn', 0]
+AutoComplete:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete', 'Append Completion', {delete: String}]
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete', 'AutoSuggest', {delete: String}]
+Stickers:
+  entries:
+    - ['Machine', 'SOFTWARE\Microsoft\PolicyManager\current\device\Stickers', 'EnableStickers', {delete: DWORD}]
+BluetoothAdvertising:
+  entries:
+    - ['Machine', 'SOFTWARE\Microsoft\PolicyManager\current\device\Bluetooth', 'AllowAdvertising', 0]
+SafeSearchMode:
+  entries:
+    - ['User', 'SOFTWARE\Microsoft\Windows\CurrentVersion\SearchSettings', 'SafeSearchMode', 0]
+InsiderService:
+  entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\PreviewBuilds', 'AllowBuildPreview', 0]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\PreviewBuilds', 'EnableConfigFlighting', 0]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\PreviewBuilds', 'EnableExperimentation', 0]
+    - ['Machine', 'SOFTWARE\Microsoft\WindowsSelfHost\UI\Visibility', 'HideInsiderPage', 1]
+TaskbarToLeft:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarAl', 0]
+TaskTimeouts:
+  entries:
+    - ['User', 'Control Panel\Desktop', 'AutoEndTasks', '1']
+    - ['User', 'Control Panel\Desktop', 'HungAppTimeout', '1000']
+    - ['User', 'Control Panel\Desktop', 'WaitToKillAppTimeout', '2000']
+    - ['User', 'Control Panel\Desktop', 'LowLevelHooksTimeout', '1000']
+SystemProfile:
+  entries:
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile', 'SystemResponsiveness', 10]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile', 'NoLazyMode', 1]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile', 'AlwaysOn', 1]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile', 'NetworkThrottlingIndex', 4294967295]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games', 'GPU Priority', 8]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games', 'Priority', 8]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games', 'Scheduling Category', 'High']
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games', 'SFIO Priority', 'High']
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'GPU Priority', 8]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'Priority', 8]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'Scheduling Category', 'High']
+    - ['Machine', 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Low Latency', 'SFIO Priority', 'High']
+    - ['Machine', 'SYSTEM\CurrentControlSet\Control\GraphicsDrivers', 'HwSchMode', 2]

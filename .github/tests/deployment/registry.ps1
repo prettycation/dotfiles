@@ -135,7 +135,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 45 -and !($groups | Where-Object { "$_=1" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 53 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -152,6 +152,19 @@ $single = Render-Hook registry-machine
 $oneUser = Render-Hook registry-user
 Assert-That ($single.Contains('AllowGameDVR') -and !$single.Contains('AllowCortana') -and !$single.Contains('SmartScreen')) 'only reviewed DWORD switches in Optimizations'
 Assert-That ($oneUser.Contains('ShowStartupPanel') -and $oneUser -notmatch 'DisallowShaking|TaskbarMn|TaskbarEndTask') 'zero, wrong type and missing switches skip desktop writes'
+Assert-That (($single + $oneUser) -notmatch 'AutoSuggest|EnableStickers|AllowAdvertising') 'no deletions or policies for absent groups'
+Write-Profile @"
+$header
+"TaskTimeouts"=dword:00000001
+"TaskbarToLeft"=dword:00000001
+"SystemProfile"=dword:00000001
+"AutoComplete"=dword:00000000
+"Stickers"=dword:00000000
+"@
+$optional = Render-Hook registry-user
+$performance = Render-Hook registry-machine
+Assert-That ($optional.Contains('TaskbarAl') -and $optional.Contains('AutoEndTasks') -and !$optional.Contains('AutoSuggest')) 'explicit optional desktop groups'
+Assert-That ($performance.Contains('[uint32]4294967295') -and !$performance.Contains('EnableStickers')) 'unsigned network setting and disabled deletion'
 Write-Profile $header
 Assert-That (!(Render-Hook registry-machine).Contains('AllowGameDVR') -and !(Render-Hook registry-user).Contains('ShowStartupPanel')) 'backup alone changes both rendered hooks'
 Write-Fixture $backup $original ([Text.Encoding]::Unicode)
@@ -165,7 +178,12 @@ $allMachine = Render-Hook registry-machine
 $null = [scriptblock]::Create($allMachine)
 Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\\Services\\|\.DEFAULT|WindowsUpdate|AutoDownload') 'exclude sensitive targets'
 
+Assert-That (($allUser + $allMachine) -notmatch 'TaskbarAl|AutoEndTasks|HwSchMode|SvcHostSplitDisable') 'saved zeros stay unmanaged'
+$complete = 'User\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoComplete'
+$stickers = 'Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Stickers'
 $store = @{}
+$store[$complete] = @{ 'Append Completion' = 'yes'; AutoSuggest = 'yes'; Other = 'keep' }
+$store[$stickers] = @{ EnableStickers = [uint32]1 }
 function Invoke-CimMethod($MethodName, $Arguments) {
     $path = $Arguments.sSubKeyName
     if ($Arguments.hDefKey -eq 2147483651) {
@@ -184,6 +202,10 @@ function Invoke-CimMethod($MethodName, $Arguments) {
     $n = $Arguments.sValueName
     switch ($MethodName) {
         CreateKey {}
+        DeleteValue {
+            if (!$key.ContainsKey($n)) { throw "Repeated deletion of $n" }
+            $key.Remove($n)
+        }
         SetDWORDValue { $key.Add($n,$Arguments.uValue) }
         SetStringValue { $key.Add($n,$Arguments.sValue) }
         GetDWORDValue { return @{ReturnValue=0; uValue=$key[$n]} }
@@ -200,7 +222,10 @@ foreach ($pass in 1,2) {
     & ([scriptblock]::Create($allUser))
     & $applyMachine
 }
-Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 124) '123 profile values plus WSB without duplicate writes'
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 135) '133 profile writes plus WSB and one unrelated value'
+Assert-That ($store[$complete].Count -eq 1 -and $store[$complete].Other -eq 'keep' -and !$store[$stickers].Count) 'delete only named values once'
+Assert-That ($store['Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Bluetooth'].AllowAdvertising -eq 0) 'Bluetooth DWORD zero is not deletion'
+Assert-That ($store['User\SOFTWARE\Microsoft\Windows\CurrentVersion\SearchSettings'].SafeSearchMode -eq 0) 'search preference is user scoped'
 Assert-That ($store['User\Control Panel\Desktop'].DockMoving -is [string] -and $store['User\Control Panel\Desktop'].DockMoving -ceq '0') 'preserve DockMoving REG_SZ'
 $game = $store['Machine\Software\Policies\Microsoft\Windows\GameDVR'].AllowGameDVR
 Assert-That ($game -is [uint32] -and $game -eq 0) 'machine Game DVR DWORD'

@@ -23,13 +23,16 @@
 {{- range $name, $group := $groups -}}
 {{- if get $enabled $name -}}
 {{- range $entry := $group.entries -}}
+{{- if ne (len $entry) 4 }}{{ fail "Invalid registry entry" }}{{ end -}}
 {{- $scope := index $entry 0 -}}
 {{- if not (has $scope (list "User" "Machine")) }}{{ fail "Invalid registry scope" }}{{ end -}}
 {{- if eq $scope $.scope -}}
 {{- $value := index $entry 3 -}}
+{{- $remove := kindIs "map" $value -}}
+{{- if and $remove (or (ne (len $value) 1) (not (has (get $value "delete") (list "DWORD" "String")))) }}{{ fail "Invalid delete type" }}{{ end -}}
 {{- $string := kindIs "string" $value -}}
-{{- if and (not $string) (not (regexMatch "^[0-9]+$" (toString $value))) }}{{ fail "Invalid DWORD" }}{{ end }}
-    @{ Path = '{{ index $entry 1 | replace "'" "''" }}'; Name = '{{ index $entry 2 | replace "'" "''" }}'; {{ if $string }}Type = 'String'; Value = '{{ $value | replace "'" "''" }}'{{ else }}Type = 'DWORD'; Value = [uint32]{{ $value }}{{ end }} }
+{{- if and (not $remove) (not $string) (not (regexMatch "^[0-9]+$" (toString $value))) }}{{ fail "Invalid DWORD" }}{{ end }}
+    @{ Path = '{{ index $entry 1 | replace "'" "''" }}'; Name = '{{ index $entry 2 | replace "'" "''" }}'; {{ if $remove }}Type = '{{ $value.delete }}'; Value = $null{{ else if $string }}Type = 'String'; Value = '{{ $value | replace "'" "''" }}'{{ else }}Type = 'DWORD'; Value = [uint32]{{ $value }}{{ end }} }
 {{- end -}}
 {{- end -}}
 {{- end -}}

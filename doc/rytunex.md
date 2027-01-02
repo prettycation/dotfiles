@@ -16,9 +16,11 @@ backup above. Keep the original UTF-16LE BOM and ASCII export syntax. Only
 For repeated names the last assignment wins. Zero or omission stops management
 without restoring previous values. Unknown switches cannot add registry targets.
 
-The current backup selects 45 groups (60 current-user and 63 machine values).
+The current backup selects 50 of 53 mapped groups (63 user and 73 machine targets).
 **Managed** covers the listed registry commands. **Partial** excludes some
-operations from 16 handlers. The other 26 switches have no mapping.
+operations from 17 selected handlers. The other 18 switches have no mapping.
+Three of the 136 targets are named deletions. Missing values need no action.
+An unexpected registry type stops that scope before writes. No keys are deleted.
 The machine-wide Windows Search policy is independent of RyTuneX.
 
 Preview both hooks and save previous values before applying. Machine changes
@@ -33,12 +35,12 @@ The table describes intended operations, not proof of their success on a host.
 
 | Option | Saved | Handler | Decision and principal effects |
 | --- | --- | --- | --- |
-| AutoComplete | 1 | [DisableAutoComplete](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L374) | Deferred. Deletes Append Completion and AutoSuggest |
+| AutoComplete | 1 | [DisableAutoComplete](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L374) | Managed (User). Deletes Append Completion and AutoSuggest (REG_SZ) |
 | CrashDump | 1 | [EnableCrashDump](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L282) | Managed (Machine). CrashDumpEnabled |
 | RemoteAssistance | 1 | [DisableRemoteAssistance](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L287) | Managed (Machine). fAllowToGetHelp |
 | WindowShake | 1 | [DisableWindowShake](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L292) | Managed. Explorer\Advanced\DisallowShaking = 1 |
-| TaskTimeouts | 0 | [AdjustTaskTimeouts](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L303) | Skipped at import |
-| SystemProfile | 0 | [OptimizeSystemProfile](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L340) | Skipped at import |
+| TaskTimeouts | 0 | [AdjustTaskTimeouts](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L303) | Mapped (User). Skipped. Enabling forces AutoEndTasks and shorter timeouts, risking unsaved work |
+| SystemProfile | 0 | [OptimizeSystemProfile](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L340) | Mapped (Machine). Skipped. Multimedia scheduling, network throttling and GPU scheduling |
 | SysMain | 1 | [DisableSysMain](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L668) | Deferred. Stops SysMain and changes prefetch settings |
 | Drivers | 1 | [ExcludeDrivers](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1503) | Deferred. machine settings including ExcludeWUDriversInQualityUpdate, value |
 | ServiceHostSplitting | 0 | [DisableServiceHostSplitting](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L249) | Skipped at import |
@@ -48,13 +50,13 @@ The table describes intended operations, not proof of their success on a host.
 | AutomaticUpdates | 1 | None | No matching toggle. See WindowsUpdatesMode. |
 | SmartScreen | 1 | [DisableSmartScreen](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1595) | Deferred. user and machine settings including SaveZoneInformation, ScanWithAntiVirus, ShellSmartScreenLevel |
 | AdvertisingID | 1 | [DisableAdvertisingID](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1146) | Managed (User + Machine). Enabled, DisabledByGroupPolicy |
-| BluetoothAdvertising | 1 | [DisableBluetoothAdvertising](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1152) | Deferred. machine settings including AllowAdvertising |
+| BluetoothAdvertising | 1 | [DisableBluetoothAdvertising](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1152) | Managed (Machine). AllowAdvertising = 0 |
 | NewsAndInterests | 1 | [DisableNewsAndInterests](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1117) | Managed. Feeds\ShellFeedsTaskbarViewMode = 2 |
 | TailoredExperiences | 1 | [DisableTailoredExperiences](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1129) | Partial (User). Current SID only. Excludes the default hive |
 | SpotlightFeatures | 1 | [DisableSpotlightFeatures](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1122) | Managed (User). RotatingLockScreenOverlayEnabled, RotatingLockScreenEnabled, DisableWindowsSpotlightFeatures |
 | CloudOptimizedContent | 1 | [DisableCloudOptimizedContent](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1136) | Managed (Machine). DisableCloudOptimizedContent |
 | FeedbackNotifications | 1 | [DisableFeedbackNotifications](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1141) | Managed (Machine). DoNotShowFeedbackNotifications |
-| TelemetryServices | 1 | [DisableTelemetryServices](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L455) | Partial (User). Only NumberOfSIUFInPeriod. Leaves services, tasks and other policies alone |
+| TelemetryServices | 1 | [DisableTelemetryServices](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L455) | Partial (User + Machine). NumberOfSIUFInPeriod, CEIPEnable, AllowExperimentation and PublishUserActivities only |
 | EdgeTelemetry | 1 | [DisableEdgeTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1776) | Partial (Machine + User). Reporting, feedback and recommendations. Leaves SmartScreen and PUA protection alone |
 | VisualStudioTelemetry | 1 | [DisableVisualStudioTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1856) | Partial (User + Machine). Reporting and feedback. Excludes ConcurrentDownloads |
 | NvidiaTelemetry | 1 | [DisableNvidiaTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1904) | Deferred. Disables driver telemetry services or tasks |
@@ -67,7 +69,7 @@ The table describes intended operations, not proof of their success on a host.
 | Biometrics | 1 | [DisableBiometrics](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1370) | Deferred. machine settings including Enabled |
 | HandwritingDataSharing | 1 | [DisableHandwritingDataSharing](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1162) | Managed (Machine). PreventHandwritingDataSharing |
 | TextInputDataCollection | 1 | [DisableTextInputDataCollection](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1167) | Managed (Machine). AllowLinguisticDataCollection |
-| SafeSearchMode | 1 | [DisableSafeSearchMode](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1177) | Deferred. user settings including SafeSearchMode |
+| SafeSearchMode | 1 | [DisableSafeSearchMode](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1177) | Managed (User). SafeSearchMode = 0 disables search filtering |
 | ActivityUploads | 1 | [DisableActivityUploads](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1182) | Managed (Machine). UploadUserActivities |
 | ClipboardSync | 1 | [DisableClipboardSync](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1187) | Managed (Machine). AllowCrossDeviceClipboard |
 | MessageSync | 1 | [DisableMessageSync](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1192) | Managed (Machine). AllowMessageSync |
@@ -84,17 +86,17 @@ The table describes intended operations, not proof of their success on a host.
 | SensorServices | 1 | [DisableSensorServices](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1109) | Deferred. Stops and disables sensor services |
 | WindowsInk | 1 | [DisableWindowsInk](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1527) | Managed (Machine + User). AllowWindowsInkWorkspace, AllowSuggestedAppsInWindowsInkWorkspace, EnableInkingWithTouch |
 | FaxService | 1 | [DisableFaxService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1568) | Deferred. Stops and disables Fax |
-| InsiderService | 1 | [DisableInsiderService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1584) | Deferred. Stops wisvc and changes preview policies |
+| InsiderService | 1 | [DisableInsiderService](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1584) | Partial (Machine). PreviewBuilds policies and HideInsiderPage only. Leaves wisvc running if active |
 | CloudClipboard | 1 | [DisableCloudClipboard](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1619) | Partial (Machine + User). History only. Select ClipboardSync separately for cross-device behavior |
 | StickyKeys | 1 | [DisableStickyKeys](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1635) | Deferred. Replaces accessibility flags for StickyKeys, ToggleKeys and FilterKeys |
 | EndTask | 1 | [EnableEndTask](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1969) | Managed. Explorer\Advanced\TaskbarDeveloperSettings\TaskbarEndTask = 1 |
 | ClassicContextMenu | 1 | [EnableClassicContextMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L734) | Deferred. Creates CLSID override and restarts Explorer |
-| RecommendedSectionStartMenu | 1 | [DisableRecommendedSectionStartMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L191) | Partial (Machine). Explorer policy alone. No PolicyManager or education overrides |
-| TaskbarToLeft | 0 | [AlignTaskbarToLeft](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1683) | Skipped at import |
+| RecommendedSectionStartMenu | 1 | [DisableRecommendedSectionStartMenu](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L191) | Partial (Machine). Explorer and PolicyManager Start policies only. No education override |
+| TaskbarToLeft | 0 | [AlignTaskbarToLeft](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1683) | Mapped (User). Skipped. TaskbarAl = 0 when selected |
 | SnapAssist | 1 | [DisableSnapAssist](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1693) | Managed (User). EnableSnapAssistFlyout, EnableSnapBar, DockMoving |
 | Widgets | 1 | [DisableWidgets](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1707) | Managed (User + Machine). TaskbarDa, EnableFeeds, AllowNewsAndInterests |
 | Chat | 1 | [DisableChat](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1721) | Managed. Explorer\Advanced\TaskbarMn = 0 |
-| Stickers | 1 | [DisableStickers](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1751) | Deferred. Deletes EnableStickers |
+| Stickers | 1 | [DisableStickers](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1751) | Managed (Machine). Deletes EnableStickers (DWORD) |
 | EdgeDiscoverBar | 1 | [DisableEdgeDiscoverBar](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1762) | Managed (Machine + User). HubsSidebarEnabled, HubsSidebarEnabled, WebWidgetAllowed |
 | CoPilotAI | 1 | [DisableCoPilotAI](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1808) | Partial (Machine + User). TurnOffWindowsCopilot policies only. Leaves files, services and Explorer alone |
 | WindowsRecall | 1 | [DisableWindowsRecall](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L141) | Partial (Machine + User). Snapshot and analysis policies only. No service, task, feature or package changes |
