@@ -51,8 +51,13 @@ CloudOptimizedContent:
 FeedbackNotifications:
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'DoNotShowFeedbackNotifications', 1]
+Drivers:
+  entries:
+    - &deviceMetadata ['Machine', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Device Metadata', 'PreventDeviceMetadataFromNetwork', 1]
 TelemetryServices:
   entries:
+    - *deviceMetadata
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'AllowTelemetry', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\SQMClient\Windows', 'CEIPEnable', 0]
     - ['Machine', 'SOFTWARE\Microsoft\PolicyManager\current\device\System', 'AllowExperimentation', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'PublishUserActivities', 0]
@@ -76,12 +81,9 @@ VisualStudioTelemetry:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Feedback', 'DisableEmailInput', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Feedback', 'DisableScreenshotCapture', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Microsoft\VSCommon\14.0\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Microsoft\VSCommon\15.0\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Microsoft\VSCommon\16.0\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Wow6432Node\Microsoft\VSCommon\14.0\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Wow6432Node\Microsoft\VSCommon\15.0\SQM', 'OptIn', 0]
-    - ['Machine', 'SOFTWARE\Wow6432Node\Microsoft\VSCommon\16.0\SQM', 'OptIn', 0]
+    - ['Machine', 'SOFTWARE\{VSView}Microsoft\VSCommon\14.0\SQM', 'OptIn', 0]
+    - ['Machine', 'SOFTWARE\{VSView}Microsoft\VSCommon\15.0\SQM', 'OptIn', 0]
+    - ['Machine', 'SOFTWARE\{VSView}Microsoft\VSCommon\16.0\SQM', 'OptIn', 0]
 ChromeTelemetry:
   entries:
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'MetricsReportingEnabled', 0]
@@ -90,6 +92,7 @@ ChromeTelemetry:
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'DeviceMetricsReportingEnabled', 0]
 WindowsAI:
   entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Search', 'EnableDynamicContentInSearchBox', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\GameBar', 'UseGamingCopilot', 0]
     - ['User', 'Software\Microsoft\Notepad', 'ShowRewriteButton', 0]
     - ['Machine', 'SOFTWARE\Policies\WindowsNotepad', 'DisableAIFeatures', 1]
@@ -126,7 +129,7 @@ ActivityUploads:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'UploadUserActivities', 0]
 ClipboardSync:
   entries:
-    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'AllowCrossDeviceClipboard', 0]
+    - &crossDevice ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'AllowCrossDeviceClipboard', 0]
 MessageSync:
   entries:
     - ['Machine', 'Software\Policies\Microsoft\Windows\Messaging', 'AllowMessageSync', 0]
@@ -167,6 +170,7 @@ WindowsInk:
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableInkingWithTouch', 0]
 CloudClipboard:
   entries:
+    - *crossDevice
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'AllowClipboardHistory', 0]
     - ['User', 'Software\Microsoft\Clipboard', 'EnableClipboardHistory', 0]
     - ['Machine', 'Software\Microsoft\Clipboard', 'EnableClipboardHistory', 0]
@@ -208,6 +212,7 @@ SpellingAndTypingFeatures:
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableTextPrediction', 0]
 QuickAccessHistory:
   entries:
+    - &feeds ['User', 'Software\Microsoft\Windows\CurrentVersion\Feeds', 'ShellFeedsTaskbarViewMode', 2]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Feeds', 'IsFeedsAvailable', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ShowTaskViewButton', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager', 'EnthusiastMode', 1]
@@ -228,7 +233,7 @@ EndTask:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings', 'TaskbarEndTask', 1]
 NewsAndInterests:
   entries:
-    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Feeds', 'ShellFeedsTaskbarViewMode', 2]
+    - *feeds
 MyPeople:
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\People', 'PeopleBand', 0]

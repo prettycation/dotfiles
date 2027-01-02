@@ -138,7 +138,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 56 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 57 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -162,7 +162,7 @@ $header
 "FirefoxTelemetry"=dword:00000000
 "@
 $ai = (Render-Hook registry-user) + (Render-Hook registry-machine)
-foreach ($name in 'UseGamingCopilot','ShowRewriteButton','DisableAIFeatures','AllowCocreator','DisableImageCreator','AllowWindowsIntelligence','ComposeEnabled','GenAILocalFoundationalModelSettings','DisableAgentConnectors') {
+foreach ($name in 'UseGamingCopilot','ShowRewriteButton','DisableAIFeatures','AllowCocreator','DisableImageCreator','AllowWindowsIntelligence','ComposeEnabled','GenAILocalFoundationalModelSettings','DisableAgentConnectors','EnableDynamicContentInSearchBox') {
     Assert-That ($ai.Contains($name)) "WindowsAI selects $name"
 }
 Assert-That ($ai -notmatch 'AppCaptureEnabled|HubsSidebarEnabled|EnablePeopleProcessing|AgentAllowed|IsEyeContactEnabled|DisableDefaultBrowserAgent') 'AI switch leaves unrelated preferences alone'
@@ -182,6 +182,26 @@ $performance = Render-Hook registry-machine
 Assert-That (($optional + $performance) -notmatch 'InprocServer32|LanmanServer') 'disabled menu and SMB1 ignore independent SMB2 switch'
 Assert-That ($optional.Contains('TaskbarAl') -and $optional.Contains('AutoEndTasks') -and !$optional.Contains('AutoSuggest')) 'explicit optional desktop groups'
 Assert-That ($performance.Contains('[uint32]4294967295') -and !$performance.Contains('EnableStickers')) 'unsigned network setting and disabled deletion'
+foreach ($pair in @(
+    @('ClipboardSync','CloudClipboard','registry-machine','AllowCrossDeviceClipboard'),
+    @('QuickAccessHistory','NewsAndInterests','registry-user','ShellFeedsTaskbarViewMode'),
+    @('Drivers','TelemetryServices','registry-machine','PreventDeviceMetadataFromNetwork')
+)) {
+    $left, $right, $hook, $target = $pair
+    foreach ($mask in 0..3) {
+        Write-Profile @"
+$header
+"$left"=dword:0000000$($mask -band 1)
+"$right"=dword:0000000$($mask -shr 1)
+"@
+        $rendered = Render-Hook $hook
+        Assert-That ([regex]::Matches($rendered, "Name = '$target'").Count -eq [int]($mask -ne 0)) "$target selection $mask"
+        if ($left -eq 'Drivers') {
+            Assert-That ($rendered.Contains("Name = 'AllowTelemetry'") -eq ($mask -ge 2)) 'drivers alone do not select diagnostic policy'
+            Assert-That ($rendered -notmatch 'ExcludeWUDrivers|DriverSearching') 'leave driver updates intact'
+        }
+    }
+}
 Write-Profile $header
 Assert-That (!(Render-Hook registry-machine).Contains('AllowGameDVR') -and !(Render-Hook registry-user).Contains('ShowStartupPanel')) 'backup alone changes both rendered hooks'
 Write-Fixture $backup $original ([Text.Encoding]::Unicode)
@@ -265,3 +285,11 @@ Assert-That ($store['User\Software\Microsoft\GameBar'].ShowStartupPanel -eq 0) '
 Assert-That ($store['Machine\SOFTWARE\Policies\Mozilla\Firefox'].DisableDefaultBrowserAgent -eq 1) 'Firefox agent policy'
 Assert-That ($store['User\Software\Microsoft\Notepad'].ShowRewriteButton -eq 0) 'Notepad preference'
 Assert-That ($store['Machine\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'].DisableAgentConnectors -eq 1) 'agent connector policy'
+Assert-That ($store['Machine\SOFTWARE\Policies\Microsoft\Windows\DataCollection'].AllowTelemetry -eq 0) 'diagnostic data policy'
+Assert-That ($store['Machine\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Metadata'].PreventDeviceMetadataFromNetwork -eq 1) 'device metadata policy'
+Assert-That ($store['Machine\SOFTWARE\Policies\Microsoft\Windows\Windows Search'].EnableDynamicContentInSearchBox -eq 0) 'search highlights policy'
+$view = if ([Environment]::Is64BitOperatingSystem) { '' } else { 'Wow6432Node\' }
+Assert-That (@($store.Keys -like '*\VSCommon\*\SQM').Count -eq 3) 'only one VS registry branch'
+foreach ($version in 14..16) {
+    Assert-That ($store["Machine\SOFTWARE\$($view)Microsoft\VSCommon\$version.0\SQM"].OptIn -eq 0) "VS $version SQM"
+}
