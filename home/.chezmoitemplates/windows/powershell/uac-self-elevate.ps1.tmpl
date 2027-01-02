@@ -529,5 +529,5 @@ function Invoke-SelfElevatedIfNeeded {
     exit $script:ParentExitCode
 }
 
-Invoke-SelfElevatedIfNeeded
+{{ if not (get . "DeferElevation") }}Invoke-SelfElevatedIfNeeded{{ end }}
 {{/* vim: set filetype=ps1.chezmoitmpl: */}}
