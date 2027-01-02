@@ -16,10 +16,10 @@ backup above. Keep the original UTF-16LE BOM and ASCII export syntax. Only
 For repeated names the last assignment wins. Zero or omission stops management
 without restoring previous values. Unknown switches cannot add registry targets.
 
-The current backup selects 50 of 53 mapped groups (63 user and 73 machine targets).
+The current backup selects 51 of 54 mapped groups (66 user and 80 machine targets).
 **Managed** covers the listed registry commands. **Partial** excludes some
-operations from 17 selected handlers. The other 18 switches have no mapping.
-Three of the 136 targets are named deletions. Missing values need no action.
+operations from 18 selected handlers. The other 17 switches have no mapping.
+Three of the 146 targets are named deletions. Missing values need no action.
 An unexpected registry type stops that scope before writes. No keys are deleted.
 The machine-wide Windows Search policy is independent of RyTuneX.
 
@@ -61,7 +61,7 @@ The table describes intended operations, not proof of their success on a host.
 | VisualStudioTelemetry | 1 | [DisableVisualStudioTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1856) | Partial (User + Machine). Reporting and feedback. Excludes ConcurrentDownloads |
 | NvidiaTelemetry | 1 | [DisableNvidiaTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1904) | Deferred. Disables driver telemetry services or tasks |
 | ChromeTelemetry | 1 | [DisableChromeTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1926) | Partial (Machine). Reporting and feedback. Excludes ChromeCleanupEnabled |
-| FirefoxTelemetry | 1 | [DisableFirefoxTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1944) | Partial (Machine). DisableTelemetry alone. Excludes the default browser agent and tasks |
+| FirefoxTelemetry | 1 | [DisableFirefoxTelemetry](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1944) | Partial (Machine). DisableTelemetry and DisableDefaultBrowserAgent policies. Leaves scheduled tasks intact |
 | ActivityFeed | 1 | [DisableActivityFeed](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1216) | Managed (Machine). EnableActivityFeed |
 | Cdp | 1 | [DisableCdp](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1221) | Managed (Machine). EnableCdp |
 | DiagnosticsToast | 1 | [DisableDiagnosticsToast](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1225) | Partial (User). ShowedToastAtLevel for the current SID only |
@@ -104,5 +104,5 @@ The table describes intended operations, not proof of their success on a host.
 | OptimizeNTFS | 1 | [EnableOptimizeNTFS](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L225) | Deferred. Changes fsutil behavior and NTFS tuning |
 | QuickAccessHistory | 1 | [DisableQuickAccessHistory](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1402) | Partial (User + Machine). Explorer, feeds and Meet Now values. Excludes File History. NewsAndInterests owns ShellFeedsTaskbarViewMode |
 | InputPersonalization | 1 | [DisableInputPersonalization](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1172) | Managed (Machine). AllowInputPersonalization |
-| WindowsAI | 1 | [DisableWindowsAI](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L8) | Deferred. Changes policies, removes AI components and restarts Explorer |
+| WindowsAI | 1 | [DisableWindowsAI](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L8) | Partial (User + Machine). Gaming Copilot, Notepad, Paint, Edge AI, Windows Intelligence and agent connectors. Leaves capture and sidebar to their own groups. Skips camera, speech, OneDrive, search, component removal and Explorer restart |
 | WindowsUpdatesMode | Disabled | [SetWindowsUpdatesDisabled](https://github.com/rayenghanmi/RyTuneX/blob/369c9bb7063e9c0fa897245537a6cd620bd94104/Helpers/OptimizeSystemHelper.cs#L1017) | Deferred. Disables updates via policies, services and scheduled tasks |

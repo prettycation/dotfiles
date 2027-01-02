@@ -82,9 +82,21 @@ ChromeTelemetry:
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'ChromeCleanupReportingEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'UserFeedbackAllowed', 0]
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'DeviceMetricsReportingEnabled', 0]
+WindowsAI:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\GameBar', 'UseGamingCopilot', 0]
+    - ['User', 'Software\Microsoft\Notepad', 'ShowRewriteButton', 0]
+    - ['Machine', 'SOFTWARE\Policies\WindowsNotepad', 'DisableAIFeatures', 1]
+    - ['User', 'Software\Policies\Microsoft\Windows\Paint', 'AllowCocreator', 0]
+    - ['Machine', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint', 'DisableImageCreator', 1]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Intelligence', 'AllowWindowsIntelligence', 0]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'ComposeEnabled', 0]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'GenAILocalFoundationalModelSettings', 1]
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\WindowsAI', 'DisableAgentConnectors', 1]
 FirefoxTelemetry:
   entries:
     - ['Machine', 'SOFTWARE\Policies\Mozilla\Firefox', 'DisableTelemetry', 1]
+    - ['Machine', 'SOFTWARE\Policies\Mozilla\Firefox', 'DisableDefaultBrowserAgent', 1]
 ActivityFeed:
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'EnableActivityFeed', 0]

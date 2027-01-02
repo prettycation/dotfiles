@@ -135,7 +135,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 53 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 54 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -152,7 +152,17 @@ $single = Render-Hook registry-machine
 $oneUser = Render-Hook registry-user
 Assert-That ($single.Contains('AllowGameDVR') -and !$single.Contains('AllowCortana') -and !$single.Contains('SmartScreen')) 'only reviewed DWORD switches in Optimizations'
 Assert-That ($oneUser.Contains('ShowStartupPanel') -and $oneUser -notmatch 'DisallowShaking|TaskbarMn|TaskbarEndTask') 'zero, wrong type and missing switches skip desktop writes'
-Assert-That (($single + $oneUser) -notmatch 'AutoSuggest|EnableStickers|AllowAdvertising') 'no deletions or policies for absent groups'
+Assert-That (($single + $oneUser) -notmatch 'AutoSuggest|EnableStickers|AllowAdvertising|DisableAgentConnectors|ShowRewriteButton|DisableDefaultBrowserAgent') 'no deletions or policies for absent groups'
+Write-Profile @"
+$header
+"WindowsAI"=dword:00000001
+"FirefoxTelemetry"=dword:00000000
+"@
+$ai = (Render-Hook registry-user) + (Render-Hook registry-machine)
+foreach ($name in 'UseGamingCopilot','ShowRewriteButton','DisableAIFeatures','AllowCocreator','DisableImageCreator','AllowWindowsIntelligence','ComposeEnabled','GenAILocalFoundationalModelSettings','DisableAgentConnectors') {
+    Assert-That ($ai.Contains($name)) "WindowsAI selects $name"
+}
+Assert-That ($ai -notmatch 'AppCaptureEnabled|HubsSidebarEnabled|EnablePeopleProcessing|AgentAllowed|IsEyeContactEnabled|DisableDefaultBrowserAgent') 'AI switch leaves unrelated preferences alone'
 Write-Profile @"
 $header
 "TaskTimeouts"=dword:00000001
@@ -222,7 +232,7 @@ foreach ($pass in 1,2) {
     & ([scriptblock]::Create($allUser))
     & $applyMachine
 }
-Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 135) '133 profile writes plus WSB and one unrelated value'
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 145) '143 profile writes plus WSB and one unrelated value'
 Assert-That ($store[$complete].Count -eq 1 -and $store[$complete].Other -eq 'keep' -and !$store[$stickers].Count) 'delete only named values once'
 Assert-That ($store['Machine\SOFTWARE\Microsoft\PolicyManager\current\device\Bluetooth'].AllowAdvertising -eq 0) 'Bluetooth DWORD zero is not deletion'
 Assert-That ($store['User\SOFTWARE\Microsoft\Windows\CurrentVersion\SearchSettings'].SafeSearchMode -eq 0) 'search preference is user scoped'
@@ -230,3 +240,6 @@ Assert-That ($store['User\Control Panel\Desktop'].DockMoving -is [string] -and $
 $game = $store['Machine\Software\Policies\Microsoft\Windows\GameDVR'].AllowGameDVR
 Assert-That ($game -is [uint32] -and $game -eq 0) 'machine Game DVR DWORD'
 Assert-That ($store['User\Software\Microsoft\GameBar'].ShowStartupPanel -eq 0) 'Game Bar user setting'
+Assert-That ($store['Machine\SOFTWARE\Policies\Mozilla\Firefox'].DisableDefaultBrowserAgent -eq 1) 'Firefox agent policy'
+Assert-That ($store['User\Software\Microsoft\Notepad'].ShowRewriteButton -eq 0) 'Notepad preference'
+Assert-That ($store['Machine\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'].DisableAgentConnectors -eq 1) 'agent connector policy'
