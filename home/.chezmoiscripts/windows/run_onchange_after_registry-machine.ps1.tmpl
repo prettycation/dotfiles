@@ -2,6 +2,12 @@
 {{ includeTemplate "windows/powershell/uac-self-elevate.ps1.tmpl" (dict "TaskName" "registry-machine" "Mode" "terminal" "DeferElevation" true) }}
 {{ includeTemplate "windows/registry/values.ps1" . }}
 
+{{ $mode := .escCapsMode }}
+{{ $manage := and .personal (not .headless) (not .ephemeral) (ne $mode "unmanaged") }}
+{{ if $manage }}
+{{ if not (has $mode (list "swap" "restore")) }}{{ fail "Invalid escCapsMode" }}{{ end }}
+{{ includeTemplate "windows/registry/keyboard.ps1" . }}
+{{ end }}
 $entries = @(
     @{
         Path = 'SOFTWARE\Policies\Microsoft\Windows\Windows Search'
@@ -9,6 +15,14 @@ $entries = @(
         Type = 'DWORD'
         Value = [uint32]0
     }
+{{ if $manage }}
+    @{
+        Path = 'SYSTEM\CurrentControlSet\Control\Keyboard Layout'
+        Name = 'Scancode Map'
+        Type = 'Binary'
+        Value = { param($old) Get-EscCapsMap $old '{{ $mode }}' }
+    }
+{{ end }}
 )
 if (Sync-RegistryValues Machine $entries -CheckOnly) {
     Invoke-SelfElevatedIfNeeded

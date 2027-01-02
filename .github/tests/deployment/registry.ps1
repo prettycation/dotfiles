@@ -11,7 +11,14 @@ function Render-Hook($name, $os = 'windows', $personal = 'true') {
     if ($LASTEXITCODE) { throw "Failed to render $name" }
     $result | Out-String
 }
+$data = "$homeDir/.chezmoidata/windows"
+[void][IO.Directory]::CreateDirectory($data)
+Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.yaml" $data
 $machine = Render-Hook registry-machine
+Assert-That (!$machine.Contains('Scancode Map')) 'keyboard unmanaged by default'
+Set-Content "$data/keyboard.yaml" 'escCapsMode: swap'
+Assert-That ((Render-Hook registry-machine).Contains("Get-EscCapsMap $([char]36)old 'swap'")) 'personal keyboard opt-in'
+Assert-That (!(Render-Hook registry-machine windows false).Contains('Scancode Map')) 'exclude other machines'
 Assert-That ($machine.Contains('EnableDynamicContentInWSB') -and $machine.Contains('Invoke-SelfElevatedIfNeeded')) 'machine policy and elevation'
 Assert-That (!(Render-Hook registry-machine linux).Trim()) 'exclude Linux'
 $null = [scriptblock]::Create($machine)
