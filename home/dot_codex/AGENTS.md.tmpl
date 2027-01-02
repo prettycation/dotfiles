@@ -18,28 +18,15 @@
 {{ if eq .chezmoi.os "windows" -}}
 ## Windows Environment Variables
 
-Before diagnosing a missing variable or changing a fallback, compare the Process, User, and Machine scopes. The Codex process may have inherited an older or filtered environment. Check only the relevant names and redact secrets.
-
-```powershell
-foreach ($name in 'SCOOP', 'XDG_STATE_HOME') {
-    foreach ($scope in 'Process', 'User', 'Machine') {
-        [pscustomobject]@{
-            Name  = $name
-            Scope = $scope
-            Value = [Environment]::GetEnvironmentVariable($name, $scope)
-        }
-    }
-}
-```
-
-- Process is what the current shell passes to child commands by default. User and Machine are persistent settings for the account and computer. Report which scopes differ.
-- If persistent values appear missing, verify read access to `HKCU:\Environment` and `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` respectively. Treat blocked reads as unknown.
+- For a quick lookup, use `envx get SCOOP -f json` with the relevant name. Check the returned name and source. A sandboxed lookup can miss a variable and still exit 0. Redact secrets.
+- Before diagnosing a missing value, resolving scope differences, or changing a fallback, compare `[Environment]::GetEnvironmentVariable($name, $scope)` for `Process`, `User`, and `Machine`. Report differences. Codex may inherit stale or filtered values.
+- If persistent values appear missing, verify read access to `HKCU:\Environment` (User) and `HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` (Machine). Treat blocked reads as unknown.
 - If a verified setting is missing from Process, use it for the affected command only. Ask before changing persistent settings.
 
 ## Windows Registry and Persistent Settings
 
-- Packaged Codex on Windows can see a private registry view. On this machine, PowerShell and a child `reg.exe` both saw a test value under `HKCU\Control Panel\Desktop` that Windows' `StdRegProv` could not see. Switching to an explicit user SID alone may still show the private view.
-- Before diagnosing a missing or ineffective user preference, compare the relevant value with an independent read via `Invoke-CimMethod -Namespace root\default -ClassName StdRegProv`. Use the matching getter (e.g. `GetBinaryValue` for `UserPreferencesMask`), verify the intended account and check `ReturnValue`. Treat failed reads as unknown.
+- For a quick read, use `regtool get '/user/Environment/SCOOP'` or fall back to `reg.exe query HKCU\Environment /v SCOOP`. PowerShell, `regtool`, and `reg.exe` may share packaged Codex's private registry view, even with an explicit user SID.
+- Before diagnosing a missing or ineffective preference, independently read the value via `Invoke-CimMethod -Namespace root\default -ClassName StdRegProv`. Verify the account, use the matching getter (e.g. `GetBinaryValue` for `UserPreferencesMask`), and check `ReturnValue`. Treat failed reads as unknown.
 - For authorized changes, back up the independently verified value, preserve unrelated bits and verify persistence through the service after writing. Check the live effect separately. For animations, `lwm doctor` reports current motion behavior. Only a check after sign-in confirms the setting survived a login. Never reboot or create test values without permission.
 
 {{ end -}}
