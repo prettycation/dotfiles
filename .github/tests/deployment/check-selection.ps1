@@ -14,7 +14,9 @@ if ((& "$PSScriptRoot/select.ps1" -Paths 'home/.chezmoitemplates/windows/registr
     throw 'RyTuneX catalog changes must trigger registry tests'
 }
 Assert-Selection 'assets/RyTuneX/RyTuneX_Backup.reg' 'registry'
-Assert-Selection 'home/.chezmoiscripts/windows/run_onchange_after_registry-user.ps1.tmpl' 'registry'
+Assert-Selection 'home/.chezmoiscripts/windows/registry/run_onchange_after_registry-user.ps1.tmpl' 'registry'
+Assert-Selection 'home/.chezmoiscripts/windows/registry/run_onchange_after_enable-client-animations.ps1.tmpl' 'registry'
+Assert-Selection 'home/.chezmoiscripts/windows/deploy/run_after_deploy-scoop.ps1.tmpl' 'core,flow,windhawk'
 Assert-Selection 'scripts/windows/scoop/io.ps1' 'core,flow,windhawk'
 Assert-Selection @('home/dot_config/tacky-borders/config.yaml.tmpl','home/dot_config/nvim/lazyvim.json.tmpl') 'lazyvim,tacky'
 Assert-Selection @("$apps/chezmoi-save.lua.tmpl",'.github/tests/deployment/saves.lua') 'saves'

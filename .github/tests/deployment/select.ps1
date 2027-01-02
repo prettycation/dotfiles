@@ -39,7 +39,7 @@ $selected = switch -Wildcard ($Paths) {
     'home/.chezmoiignore.tmpl' { 'lazyvim','tacky','saves' }
     'home/.chezmoidata/deprecated.yaml' { $scoop }
     'home/.chezmoidata/windows/scoop.yaml' { $scoop; 'saves' }
-    'home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl' { $scoop }
+    'home/.chezmoiscripts/windows/deploy/run_after_deploy-scoop.ps1.tmpl' { $scoop }
     'scripts/windows/deploy-scoop.ps1' { $scoop }
     'scripts/windows/scoop/flow.ps1' { 'flow'; continue }
     'scripts/windows/scoop/windhawk.ps1' { 'windhawk'; continue }

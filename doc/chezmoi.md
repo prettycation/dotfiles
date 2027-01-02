@@ -165,7 +165,7 @@ Set `ignore_path` for files or directories that would otherwise be applied
 directly through a Scoop-managed link. If a target or cache path is unexpected,
 see [Scoop deployment troubleshooting](troubleshooting.md#scoop-deployment-paths).
 
-The [full hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
+The [full hook](../home/.chezmoiscripts/windows/deploy/run_after_deploy-scoop.ps1.tmpl)
 and [targeted command](../scripts/windows/deploy-scoop.ps1) use the same
 mappings and write policies. A file-only `chezmoi apply` skips the hook.
 From the repository root in PowerShell 7, preview and deploy a single file
@@ -448,7 +448,7 @@ Only the template belongs in the source tree.
 
 ## Windows client-area animations
 
-On personal Windows desktops, the [animation hook](../home/.chezmoiscripts/windows/run_onchange_after_enable-client-animations.ps1.tmpl)
+On personal Windows desktops, the [animation hook](../home/.chezmoiscripts/windows/registry/run_onchange_after_enable-client-animations.ps1.tmpl)
 enables **Animate controls and elements inside windows** for the current user.
 It verifies the saved preference and sets only the corresponding bit in
 `UserPreferencesMask` if the session changed without updating the profile.
@@ -460,7 +460,7 @@ reduced motion in `lwm doctor`, run `lwm reload` to refresh it.
 
 ## Windows login tasks
 
-The [registration hook](../home/.chezmoiscripts/windows/run_onchange_after_setup-autostart.ps1.tmpl)
+The [registration hook](../home/.chezmoiscripts/windows/startup/run_onchange_after_setup-autostart.ps1.tmpl)
 tracks the contents of `NuisanceWindow-manager.ps1` and the rendered `startup.ps1`
 and `startup-admin.ps1` scripts. A change can prompt for elevation and register
 tasks again on the next full apply. `Enabled = $false` skips registration and
@@ -482,6 +482,20 @@ token.
 `home/.chezmoiremove.tmpl` is currently an empty placeholder for future
 conditional cleanup/removal rules. If removal rules are added later, review them
 carefully before applying on a machine with existing configuration.
+
+## Windows script directories
+
+Under [Windows hooks](../home/.chezmoiscripts/windows/), `deploy/` configures
+Scoop before apply and deploys app files before generating shortcut guides.
+`export/` updates manifests, `maintenance/` handles PSReadLine and Neovim,
+`registry/` contains user settings, machine policies and client animations,
+`remove/` handles cleanup, and `startup/` registers login tasks.
+Manual commands remain in `scripts/windows/`.
+
+Moving an onchange hook changes its state key. On the first script-enabled
+apply after this move, expect eligible maintenance, registry and startup
+hooks to run again, including possible elevation for login tasks or machine
+changes. Review `chezmoi apply --dry-run --verbose` first.
 
 ## Windows registry
 

@@ -82,7 +82,7 @@ layers. The panel displays bindings and never runs the actions it lists.
 | Wiri | Deployed KDL, including relative includes and recent-window bindings. `Alt+F1` opens Wiri's native overlay. |
 | LeopardWM | Deployed TOML, defaults exported by `lwm.exe`, and the AutoHotkey helper's shortcuts. In floating WezTerm, `Alt+Shift+/` selects a terminal background. Use `Alt+F1` for the guide. |
 
-A full Windows `chezmoi apply` runs the [guide generator](home/.chezmoiscripts/windows/run_after_generate-window-shortcuts.ps1.tmpl)
+A full Windows `chezmoi apply` runs the [guide generator](home/.chezmoiscripts/windows/deploy/run_after_generate-window-shortcuts.ps1.tmpl)
 after Scoop deployment. It uses Nushell to build one TSV per configured manager
 under `%LOCALAPPDATA%\WindowShortcuts`. Wiri needs `from kdl --spec 1`.
 For LeopardWM, the generator runs `lwm.exe config init --output` with a temporary

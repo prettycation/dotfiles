@@ -5,7 +5,7 @@
 ├── home/                         # chezmoi source root
 │   ├── .chezmoidata/             # structured data used by templates and manifest exporters
 │   ├── .chezmoiscripts/linux/    # System, desktop, Neovim, Yazi and Arch export hooks
-│   ├── .chezmoiscripts/windows/  # Windows chezmoi scripts and onchange hooks
+│   ├── .chezmoiscripts/windows/  # deploy, export, maintenance, registry, remove, startup
 │   │   ├── export/               # generated manifest export hooks
 │   │   └── remove/               # Windows cleanup/remove hooks
 │   ├── .chezmoitemplates/        # shared template fragments

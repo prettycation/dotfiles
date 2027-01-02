@@ -1,5 +1,5 @@
 $windows = '.chezmoitemplates/windows'
-$hooks = '.chezmoiscripts/windows'
+$hooks = '.chezmoiscripts/windows/registry'
 foreach ($part in 'registry','powershell') {
     [void][IO.Directory]::CreateDirectory("$homeDir/$windows")
     Copy-Item "$Repo/home/$windows/$part" "$homeDir/$windows" -Recurse
