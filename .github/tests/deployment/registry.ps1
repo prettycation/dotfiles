@@ -4,6 +4,10 @@ foreach ($part in 'registry','powershell') {
     [void][IO.Directory]::CreateDirectory("$homeDir/$windows")
     Copy-Item "$Repo/home/$windows/$part" "$homeDir/$windows" -Recurse
 }
+$backup = "$source/assets/RyTuneX/RyTuneX_Backup.reg"
+$original = Get-Content "$Repo/assets/RyTuneX/RyTuneX_Backup.reg" -Raw
+function Write-Profile($text) { Write-Fixture $backup ("Windows Registry Editor Version 5.00`n`n" + $text) ([Text.Encoding]::Unicode) }
+Write-Fixture $backup $original ([Text.Encoding]::Unicode)
 function Render-Hook($name, $os = 'windows', $personal = 'true', $ephemeral = 'false', $headless = 'false') {
     $file = "$Repo/home/$hooks/run_onchange_after_$name.ps1.tmpl"
     $text = (Get-Content $file -Raw).Replace('.chezmoi.os', """$os""").Replace('.personal', $personal).Replace('.ephemeral', $ephemeral).Replace('.headless', $headless)
@@ -80,6 +84,9 @@ function Invoke-CimMethod($MethodName, $Arguments) {
 & ([scriptblock]::Create($animation.Substring($animation.IndexOf('$sid ='))))
 Assert-That (($state.Data -join ',') -eq '158,30,7,128,18,8,6,4') 'animation preserves unrelated bits'
 
+$header = '[HKEY_LOCAL_MACHINE\SOFTWARE\RyTuneX\Optimizations]'
+$desktop = 'WindowShake','EndTask','NewsAndInterests','MyPeople','Chat'
+Write-Profile ($header + "`n" + (($desktop | ForEach-Object { '"' + $_ + '"=dword:00000001' }) -join "`n"))
 $userHook = Render-Hook registry-user
 Assert-That ($userHook.Contains('# registry fixture')) 'user hook tracks helper changes'
 Assert-That (!(Render-Hook registry-user linux).Trim()) 'exclude non-Windows'
@@ -128,16 +135,30 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 40 -and !($groups | Where-Object { "$_=1" -notin $settings })) 'only enabled backup options'
-Assert-That (!$machine.Contains('AllowGameDVR')) 'machine options default off'
-$yaml.Replace("`r`n","`n").Replace("GameBar:`n  enabled: false","GameBar:`n  enabled: true") | Set-Content $catalog
+Assert-That ($groups.Count -eq 45 -and !($groups | Where-Object { "$_=1" -notin $settings })) 'reviewed groups in current profile'
+Write-Profile @"
+$header
+"GameBar"=dword:00000001
+"Cortana"=dword:00000001
+"Cortana"=dword:00000000
+"WindowShake"=dword:00000000
+"SmartScreen"=dword:00000001
+"Chat"="1"
+[HKEY_LOCAL_MACHINE\SOFTWARE\Other]
+"Cortana"=dword:00000001
+"WindowShake"=dword:00000001
+"@
 $single = Render-Hook registry-machine
-Assert-That ($single.Contains('AllowGameDVR') -and !$single.Contains('AllowCortana')) 'select one group independently'
-$yaml.Replace('enabled: false','enabled: true') | Set-Content $catalog
+$oneUser = Render-Hook registry-user
+Assert-That ($single.Contains('AllowGameDVR') -and !$single.Contains('AllowCortana') -and !$single.Contains('SmartScreen')) 'only reviewed DWORD switches in Optimizations'
+Assert-That ($oneUser.Contains('ShowStartupPanel') -and $oneUser -notmatch 'DisallowShaking|TaskbarMn|TaskbarEndTask') 'zero, wrong type and missing switches skip desktop writes'
+Write-Profile $header
+Assert-That (!(Render-Hook registry-machine).Contains('AllowGameDVR') -and !(Render-Hook registry-user).Contains('ShowStartupPanel')) 'backup alone changes both rendered hooks'
+Write-Fixture $backup $original ([Text.Encoding]::Unicode)
 $baselineMachine = Render-Hook registry-machine windows false
 foreach ($mode in @(@('false','false','false'),@('true','true','false'),@('true','false','true'))) {
     $restricted = Render-Hook registry-machine windows $mode[0] $mode[1] $mode[2]
-    Assert-That ($restricted.Trim() -ceq $baselineMachine.Trim()) 'exclude optional policies outside personal persistent desktops'
+    Assert-That ($restricted.Trim() -ceq $baselineMachine.Trim()) 'exclude RyTuneX policies outside personal persistent desktops'
 }
 $allUser = Render-Hook registry-user
 $allMachine = Render-Hook registry-machine
@@ -179,7 +200,7 @@ foreach ($pass in 1,2) {
     & ([scriptblock]::Create($allUser))
     & $applyMachine
 }
-Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 124) '118 optional values plus six defaults without duplicate writes'
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 124) '123 profile values plus WSB without duplicate writes'
 Assert-That ($store['User\Control Panel\Desktop'].DockMoving -is [string] -and $store['User\Control Panel\Desktop'].DockMoving -ceq '0') 'preserve DockMoving REG_SZ'
 $game = $store['Machine\Software\Policies\Microsoft\Windows\GameDVR'].AllowGameDVR
 Assert-That ($game -is [uint32] -and $game -eq 0) 'machine Game DVR DWORD'

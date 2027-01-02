@@ -1,15 +1,12 @@
-# RyTuneX 1.6.2. Review doc/rytunex.md before enabling any group.
+# RyTuneX 1.6.2. The backup selects groups. See doc/rytunex.md.
 # Each entry is [scope, key, name, value]. Quoted values are REG_SZ.
 CrashDump:
-  enabled: false
   entries:
     - ['Machine', 'SYSTEM\CurrentControlSet\Control\CrashControl', 'CrashDumpEnabled', 3]
 RemoteAssistance:
-  enabled: false
   entries:
     - ['Machine', 'System\CurrentControlSet\Control\Remote Assistance', 'fAllowToGetHelp', 0]
 Cortana:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\SearchSettings', 'IsDeviceSearchHistoryEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Search', 'AllowCortana', 0]
@@ -23,7 +20,6 @@ Cortana:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Search', 'CortanaConsent', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Search', 'AllowCloudSearch', 0]
 StoreUpdates:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'SilentInstalledAppsEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\CloudContent', 'DisableSoftLanding', 1]
@@ -31,35 +27,28 @@ StoreUpdates:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\CloudContent', 'DisableWindowsConsumerFeatures', 1]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'OemPreInstalledAppsEnabled', 0]
 AdvertisingID:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo', 'Enabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo', 'DisabledByGroupPolicy', 1]
 TailoredExperiences:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'DisableTailoredExperiencesWithDiagnosticData', 1]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Privacy', 'TailoredExperiencesWithDiagnosticDataEnabled', 0]
 SpotlightFeatures:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'RotatingLockScreenOverlayEnabled', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'RotatingLockScreenEnabled', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager', 'DisableWindowsSpotlightFeatures', 1]
 CloudOptimizedContent:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\CloudContent', 'DisableCloudOptimizedContent', 1]
 FeedbackNotifications:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\DataCollection', 'DoNotShowFeedbackNotifications', 1]
 TelemetryServices:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Siuf\Rules', 'NumberOfSIUFInPeriod', 0]
 EdgeTelemetry:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'PersonalizationReportingEnabled', 0]
     - ['User', 'SOFTWARE\Policies\Microsoft\Edge', 'PersonalizationReportingEnabled', 0]
@@ -72,7 +61,6 @@ EdgeTelemetry:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'SpotlightExperiencesAndRecommendationsEnabled', 0]
     - ['User', 'SOFTWARE\Policies\Microsoft\Edge', 'SpotlightExperiencesAndRecommendationsEnabled', 0]
 VisualStudioTelemetry:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\VisualStudio\Telemetry', 'TurnOffSwitch', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\VisualStudio\Feedback', 'DisableFeedbackDialog', 1]
@@ -86,80 +74,63 @@ VisualStudioTelemetry:
     - ['Machine', 'SOFTWARE\Wow6432Node\Microsoft\VSCommon\15.0\SQM', 'OptIn', 0]
     - ['Machine', 'SOFTWARE\Wow6432Node\Microsoft\VSCommon\16.0\SQM', 'OptIn', 0]
 ChromeTelemetry:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'MetricsReportingEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'ChromeCleanupReportingEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'UserFeedbackAllowed', 0]
     - ['Machine', 'SOFTWARE\Policies\Google\Chrome', 'DeviceMetricsReportingEnabled', 0]
 FirefoxTelemetry:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Mozilla\Firefox', 'DisableTelemetry', 1]
 ActivityFeed:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'EnableActivityFeed', 0]
 Cdp:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'EnableCdp', 0]
 DiagnosticsToast:
-  enabled: false
   entries:
     - ['User', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\DiagTrack', 'ShowedToastAtLevel', 1]
 OnlineSpeechPrivacy:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy', 'HasAccepted', 0]
 HandwritingDataSharing:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\TabletPC', 'PreventHandwritingDataSharing', 1]
 TextInputDataCollection:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\TextInput', 'AllowLinguisticDataCollection', 0]
 ActivityUploads:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'UploadUserActivities', 0]
 ClipboardSync:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'AllowCrossDeviceClipboard', 0]
 MessageSync:
-  enabled: false
   entries:
     - ['Machine', 'Software\Policies\Microsoft\Windows\Messaging', 'AllowMessageSync', 0]
 SettingSync:
-  enabled: false
   entries:
     - ['Machine', 'Software\Policies\Microsoft\Windows\SettingSync', 'DisableCredentialsSettingSync', 2]
     - ['Machine', 'Software\Policies\Microsoft\Windows\SettingSync', 'DisableCredentialsSettingSyncUserOverride', 1]
     - ['Machine', 'Software\Policies\Microsoft\Windows\SettingSync', 'DisableApplicationSettingSync', 2]
     - ['Machine', 'Software\Policies\Microsoft\Windows\SettingSync', 'DisableApplicationSettingSyncUserOverride', 1]
 VoiceActivation:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', 'LetAppsActivateWithVoice', 2]
 WindowsDarkMode:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'AppsUseLightTheme', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'SystemUsesLightTheme', 0]
 HomeGroup:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\HomeGroup', 'DisableHomeGroup', 1]
 ErrorReporting:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting', 'Disabled', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\PCHealth\ErrorReporting', 'DoReport', 0]
     - ['Machine', 'SOFTWARE\Microsoft\Windows\Windows Error Reporting', 'Disabled', 1]
 GameBar:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\GameDVR', 'AppCaptureEnabled', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\GameDVR', 'AudioCaptureEnabled', 0]
@@ -169,52 +140,43 @@ GameBar:
     - ['User', 'System\GameConfigStore', 'GameDVR_Enabled', 0]
     - ['Machine', 'Software\Policies\Microsoft\Windows\GameDVR', 'AllowGameDVR', 0]
 WindowsInk:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\WindowsInkWorkspace', 'AllowWindowsInkWorkspace', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\WindowsInkWorkspace', 'AllowSuggestedAppsInWindowsInkWorkspace', 0]
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableInkingWithTouch', 0]
 CloudClipboard:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\System', 'AllowClipboardHistory', 0]
     - ['User', 'Software\Microsoft\Clipboard', 'EnableClipboardHistory', 0]
     - ['Machine', 'Software\Microsoft\Clipboard', 'EnableClipboardHistory', 0]
 RecommendedSectionStartMenu:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Explorer', 'HideRecommendedSection', 1]
 SnapAssist:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'EnableSnapAssistFlyout', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'EnableSnapBar', 0]
     - ['User', 'Control Panel\Desktop', 'DockMoving', '0']
 Widgets:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarDa', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\Windows Feeds', 'EnableFeeds', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Dsh', 'AllowNewsAndInterests', 0]
 EdgeDiscoverBar:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'HubsSidebarEnabled', 0]
     - ['User', 'SOFTWARE\Policies\Microsoft\Edge', 'HubsSidebarEnabled', 0]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Edge', 'WebWidgetAllowed', 0]
 CoPilotAI:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot', 'TurnOffWindowsCopilot', 1]
     - ['User', 'Software\Policies\Microsoft\Windows\WindowsCopilot', 'TurnOffWindowsCopilot', 1]
 WindowsRecall:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\WindowsAI', 'DisableAIDataAnalysis', 1]
     - ['User', 'Software\Policies\Microsoft\Windows\WindowsAI', 'DisableAIDataAnalysis', 1]
     - ['Machine', 'SOFTWARE\Policies\Microsoft\Windows\WindowsAI', 'TurnOffSavingSnapshots', 1]
 SpellingAndTypingFeatures:
-  enabled: false
   entries:
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableAutocorrection', 0]
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableSpellchecking', 0]
@@ -223,7 +185,6 @@ SpellingAndTypingFeatures:
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnablePredictionSpaceInsertion', 0]
     - ['User', 'SOFTWARE\Microsoft\TabletTip\1.7', 'EnableTextPrediction', 0]
 QuickAccessHistory:
-  enabled: false
   entries:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Feeds', 'IsFeedsAvailable', 0]
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'ShowTaskViewButton', 0]
@@ -235,6 +196,20 @@ QuickAccessHistory:
     - ['User', 'Software\Microsoft\Windows\CurrentVersion\Policies\Explorer', 'HideSCAMeetNow', 1]
     - ['Machine', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer', 'HideSCAMeetNow', 1]
 InputPersonalization:
-  enabled: false
   entries:
     - ['Machine', 'SOFTWARE\Policies\Microsoft\InputPersonalization', 'AllowInputPersonalization', 0]
+WindowShake:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'DisallowShaking', 1]
+EndTask:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings', 'TaskbarEndTask', 1]
+NewsAndInterests:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Feeds', 'ShellFeedsTaskbarViewMode', 2]
+MyPeople:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\People', 'PeopleBand', 0]
+Chat:
+  entries:
+    - ['User', 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarMn', 0]

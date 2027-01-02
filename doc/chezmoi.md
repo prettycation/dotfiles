@@ -485,13 +485,13 @@ carefully before applying on a machine with existing configuration.
 
 ## Windows registry
 
-The [RyTuneX profile audit](rytunex.md) lists the five Explorer and taskbar
-preferences applied by registry-user on persistent personal Windows desktops.
-For 40 additional groups, edit the individual enabled flags in
-[the registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
-They default to off. Machine policies affect all users. Disabling a group leaves
-its last values in place. The original backup is never imported. Changes to the rendered hook trigger
-a new check on the next script-enabled apply.
+On persistent personal Windows desktops, the [RyTuneX backup](../assets/RyTuneX/RyTuneX_Backup.reg)
+selects reviewed groups from the [registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
+The current profile selects 45 groups, including 63 machine values affecting all users.
+Review the [audit](rytunex.md) before applying. The hooks read switches only and
+never import the file. Setting a switch to zero or removing it leaves existing
+values in place. A change to the rendered entries triggers a new check on the
+next script-enabled apply.
 
 The machine registry hook replaces remove-wsb on Windows. Its first render
 checks the Windows Search dynamic content policy. It requests elevation only

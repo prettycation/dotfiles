@@ -3,7 +3,7 @@
 {{ includeTemplate "windows/registry/values.ps1" . }}
 
 $entries = @(
-{{ if and .personal (not .headless) (not .ephemeral) }}{{ includeTemplate "windows/registry/rytunex.ps1.tmpl" (dict "scope" "Machine") }}{{ end }}
+{{ if and .personal (not .headless) (not .ephemeral) }}{{ includeTemplate "windows/registry/rytunex.ps1.tmpl" (dict "root" .chezmoi.workingTree "scope" "Machine") }}{{ end }}
     @{
         Path = 'SOFTWARE\Policies\Microsoft\Windows\Windows Search'
         Name = 'EnableDynamicContentInWSB'
