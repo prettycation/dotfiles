@@ -6,7 +6,7 @@
 {{ includeTemplate "windows/services/maintenance.ps1" . }}
 
 $groups = @(
-{{- range $name := list "FaxService" "HomeGroup" "InsiderService" "NvidiaTelemetry" "FirefoxTelemetry" }}
+{{- range $name := list "FaxService" "HomeGroup" "InsiderService" "NvidiaTelemetry" "FirefoxTelemetry" "VisualStudioTelemetry" "ErrorReporting" "TelemetryServices" "SysMain" "PrintService" "SensorServices" }}
 {{- if get $enabled $name }}
     '{{ $name }}'
 {{- end }}

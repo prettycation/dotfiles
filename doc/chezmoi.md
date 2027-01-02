@@ -502,7 +502,8 @@ changes. Review `chezmoi apply --dry-run --verbose` first.
 On persistent personal Windows desktops, the [RyTuneX backup](../assets/RyTuneX/RyTuneX_Backup.reg)
 selects reviewed groups from the [registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
 The current profile selects 58 groups, including 84 machine registry targets affecting all users.
-The maintenance hook can also stop and disable five services and disable five scheduled tasks.
+The maintenance hook can also stop and disable nine services, disable VS collector startup and disable five scheduled tasks.
+[Device options](rytunex.md#device-options) require separate consent.
 See [recovery instructions](rytunex.md#services-and-scheduled-tasks) before applying.
 Review the [audit](rytunex.md) before applying. The hooks read switches only and
 never import the file. Setting a switch to zero or removing it leaves existing

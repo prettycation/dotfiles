@@ -39,6 +39,8 @@ function Get-MaintenancePlan($Groups, [switch]$Restore) {
                         $after.Mode = $original.Mode
                         $after.Running = $original.Running
                     }
+                    # Only change startup mode for the VS collector, even during recovery.
+                    if ($group -eq 'VisualStudioTelemetry') { $after.Running = $before.Running }
                     if ($before.Mode -eq $after.Mode -and $before.Running -eq $after.Running) { continue }
                 } else {
                     if ($original -and $original.Enabled -isnot [bool]) { throw "Invalid backup for $id" }

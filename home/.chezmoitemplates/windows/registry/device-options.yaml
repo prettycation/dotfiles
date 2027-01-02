@@ -1,0 +1,5 @@
+# Require both local review and an enabled backup switch. See doc/rytunex.md.
+SysMain: false
+Biometrics: false
+PrintService: false
+SensorServices: false

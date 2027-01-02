@@ -293,3 +293,11 @@ FindMyDevice:
     - ['Machine', 'SOFTWARE\Microsoft\Settings\FindMyDevice', 'LocationSyncEnabled', 0]
 StickyKeys:
   accessibilityKeys: [StickyKeys, Keyboard Response, ToggleKeys]
+Biometrics:
+  entries:
+    - ['Machine', 'SOFTWARE\Policies\Microsoft\Biometrics', 'Enabled', 0]
+SysMain:
+  entries:
+    - ['Machine', 'SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters', 'EnableSuperfetch', 0]
+    - ['Machine', 'SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters', 'EnablePrefetcher', 0]
+    - ['Machine', 'SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters', 'SfTracingState', 1]

@@ -139,7 +139,7 @@ if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.y
 $catalog = "$homeDir/$windows/registry/rytunex.yaml"
 $yaml = Get-Content $catalog -Raw
 $groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
-Assert-That ($groups.Count -eq 59 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
+Assert-That ($groups.Count -eq 61 -and !($groups | Where-Object { "$_=1" -notin $settings -and "$_=0" -notin $settings })) 'reviewed groups in current profile'
 Write-Profile @"
 $header
 "GameBar"=dword:00000001
@@ -322,7 +322,7 @@ $hook = Render-Hook rytunex
 $null = [scriptblock]::Create($hook)
 # Load only function definitions and selected groups. Never run the elevation block.
 . ([scriptblock]::Create($hook.Substring($hook.IndexOf('$serviceGroups ='),$hook.IndexOf('if (Get-MaintenancePlan $groups)')-$hook.IndexOf('$serviceGroups ='))))
-Assert-That ($groups.Count -eq 5 -and @($serviceGroups.Values | ForEach-Object { $_ }).Count -eq 5 -and
+Assert-That ($groups.Count -eq 8 -and @($serviceGroups.Values | ForEach-Object { $_ }).Count -eq 14 -and
     @($taskGroups.Values | ForEach-Object { $_ }).Count -eq 5) 'reviewed groups and target counts'
 & {
     function Get-CimInstance($ClassName,$Filter,$ErrorAction) {
@@ -351,6 +351,33 @@ function Set-ManagedServiceState($State) { $changes.Add($State.Name); $services[
 function Set-ManagedTaskEnabled($Path,$Enabled) { $changes.Add($Path); $tasks[$Path].Enabled = $Enabled }
 $deny = $false
 Assert-That (!(Get-MaintenancePlan $groups)) 'absent targets need no elevation'
+& {
+    $services = @{}
+    foreach ($name in 'VSStandardCollectorService150','WerSvc','wercplsupport','DiagTrack','diagnosticshub.standardcollector.service','SysMain','Spooler','SensrSvc','SensorService') {
+        $services[$name] = @{ Name=$name; Mode='demand'; Running=$true }
+    }
+    $plan = @(Get-MaintenancePlan $groups)
+    Assert-That ($plan.Count -eq 5 -and ($plan | Where-Object { $_.After.Running }).Name -eq 'VSStandardCollectorService150') 'only change startup for active VS collector'
+    $snapshots = @{ 'Service/VSStandardCollectorService150' = $services.VSStandardCollectorService150 }
+    $services.VSStandardCollectorService150 = @{ Name='VSStandardCollectorService150'; Mode='disabled'; Running=$true }
+    Assert-That (!(Get-MaintenancePlan VisualStudioTelemetry)) 'disabled running VS collector is converged'
+    $services.VSStandardCollectorService150.Running = $false
+    $restore = Get-MaintenancePlan @() -Restore
+    Assert-That ($restore.After.Mode -eq 'demand' -and !$restore.After.Running) 'do not restart VS collector during recovery'
+    $options = "$homeDir/$windows/registry/device-options.yaml"
+    $defaults = Get-Content $options -Raw
+    $machine = Render-Hook registry-machine
+    Assert-That ($machine -notmatch 'PrefetchParameters|Microsoft\\Biometrics' -and !($groups -match 'SysMain|PrintService|SensorServices')) 'device changes default off'
+    Write-Fixture $options ($defaults.Replace(': false',': true'))
+    $machine = Render-Hook registry-machine
+    $selected = ((Render-Hook rytunex) -split '\$groups = @\(')[-1]
+    Assert-That ($machine -match 'Microsoft\\Biometrics' -and ($machine -split 'PrefetchParameters').Count -eq 4) 'device policies require consent'
+    Assert-That ($selected.Contains("'SysMain'") -and $selected.Contains("'PrintService'") -and $selected.Contains("'SensorServices'")) 'device services require consent'
+    Write-Profile $header
+    Assert-That ((Render-Hook registry-machine) -notmatch 'PrefetchParameters|Microsoft\\Biometrics' -and ((Render-Hook rytunex) -split '\$groups = @\(')[-1] -notmatch 'SysMain|PrintService|SensorServices') 'device options cannot override backup'
+    Write-Fixture $options $defaults
+    Write-Fixture $backup $original ([Text.Encoding]::Unicode)
+}
 $services.Fax = @{ Name='Fax'; Mode='delayed-auto'; Running=$true }
 $agent = $taskGroups.FirefoxTelemetry[0]
 $tasks[$agent] = @{ Enabled=$true }
