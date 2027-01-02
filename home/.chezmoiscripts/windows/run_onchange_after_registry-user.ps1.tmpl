@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $current = 'Software\Microsoft\Windows\CurrentVersion'
 $advanced = "$current\Explorer\Advanced"
 Sync-RegistryValues User @(
+{{ includeTemplate "windows/registry/rytunex.ps1.tmpl" (dict "scope" "User") }}
     @{ Path = $advanced; Name = 'DisallowShaking'; Type = 'DWORD'; Value = [uint32]1 }
     @{ Path = "$advanced\TaskbarDeveloperSettings"; Name = 'TaskbarEndTask'; Type = 'DWORD'; Value = [uint32]1 }
     @{ Path = "$current\Feeds"; Name = 'ShellFeedsTaskbarViewMode'; Type = 'DWORD'; Value = [uint32]2 }

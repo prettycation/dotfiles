@@ -121,3 +121,66 @@ $rows = Get-Content "$Repo/doc/rytunex.md"
 $settings = @($profile -match '^"' | ForEach-Object { $_ -replace '^"(\w+)"=(?:dword:0*([01])|"(\w+)")$', '$1=$2$3' })
 $review = @($rows -match '^\| \w+ \| (0|1|Disabled) \|' | ForEach-Object { $_ -replace '^\| (\w+) \| (\w+) \|.*$', '$1=$2' })
 Assert-That ($settings.Count -eq 71 -and !(Compare-Object $settings $review -CaseSensitive)) 'review each saved option and value'
+
+# Restore fixture defaults before exercising all registry groups together.
+$keyboard = "$homeDir/.chezmoidata/windows/keyboard.yaml"
+if (Test-Path $keyboard) { Copy-Item "$Repo/home/.chezmoidata/windows/keyboard.yaml" $keyboard -Force }
+$catalog = "$homeDir/$windows/registry/rytunex.yaml"
+$yaml = Get-Content $catalog -Raw
+$groups = @($yaml -split '\r?\n' -match '^\w+:$' -replace ':$','')
+Assert-That ($groups.Count -eq 40 -and !($groups | Where-Object { "$_=1" -notin $settings })) 'only enabled backup options'
+Assert-That (!$machine.Contains('AllowGameDVR')) 'machine options default off'
+$yaml.Replace("`r`n","`n").Replace("GameBar:`n  enabled: false","GameBar:`n  enabled: true") | Set-Content $catalog
+$single = Render-Hook registry-machine
+Assert-That ($single.Contains('AllowGameDVR') -and !$single.Contains('AllowCortana')) 'select one group independently'
+$yaml.Replace('enabled: false','enabled: true') | Set-Content $catalog
+$baselineMachine = Render-Hook registry-machine windows false
+foreach ($mode in @(@('false','false','false'),@('true','true','false'),@('true','false','true'))) {
+    $restricted = Render-Hook registry-machine windows $mode[0] $mode[1] $mode[2]
+    Assert-That ($restricted.Trim() -ceq $baselineMachine.Trim()) 'exclude optional policies outside personal persistent desktops'
+}
+$allUser = Render-Hook registry-user
+$allMachine = Render-Hook registry-machine
+$null = [scriptblock]::Create($allMachine)
+Assert-That (($allUser + $allMachine) -notmatch 'SmartScreen|FileHistory|ChromeCleanupEnabled|\\Services\\|\.DEFAULT|WindowsUpdate|AutoDownload') 'exclude sensitive targets'
+
+$store = @{}
+function Invoke-CimMethod($MethodName, $Arguments) {
+    $path = $Arguments.sSubKeyName
+    if ($Arguments.hDefKey -eq 2147483651) {
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        if (!$path.StartsWith("$sid\")) { throw 'Missing user SID' }
+        $path = 'User\' + $path.Substring($sid.Length + 1)
+    } elseif ($Arguments.hDefKey -eq 2147483650) { $path = "Machine\$path" }
+    else { throw 'Unexpected hive' }
+    if (!$store.ContainsKey($path)) { $store[$path] = @{} }
+    $key = $store[$path]
+    if ($MethodName -eq 'EnumValues') {
+        $names = @($key.Keys)
+        $types = @(foreach ($n in $names) { if ($key[$n] -is [string]) { 1 } else { 4 } })
+        return @{ReturnValue=0; sNames=$names; Types=$types}
+    }
+    $n = $Arguments.sValueName
+    switch ($MethodName) {
+        CreateKey {}
+        SetDWORDValue { $key.Add($n,$Arguments.uValue) }
+        SetStringValue { $key.Add($n,$Arguments.sValue) }
+        GetDWORDValue { return @{ReturnValue=0; uValue=$key[$n]} }
+        GetStringValue { return @{ReturnValue=0; sValue=$key[$n]} }
+        default { throw "Unexpected method $MethodName" }
+    }
+    @{ReturnValue=0}
+}
+# Evaluate only the machine declarations, never the elevation wrapper.
+$start = $allMachine.IndexOf('$entries = @(')
+$end = $allMachine.IndexOf('if (Sync-RegistryValues Machine')
+$applyMachine = [scriptblock]::Create($allMachine.Substring($start,$end-$start) + "`nSync-RegistryValues Machine `$entries")
+foreach ($pass in 1,2) {
+    & ([scriptblock]::Create($allUser))
+    & $applyMachine
+}
+Assert-That (($store.Count -gt 0) -and ($store.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum -eq 124) '118 optional values plus six defaults without duplicate writes'
+Assert-That ($store['User\Control Panel\Desktop'].DockMoving -is [string] -and $store['User\Control Panel\Desktop'].DockMoving -ceq '0') 'preserve DockMoving REG_SZ'
+$game = $store['Machine\Software\Policies\Microsoft\Windows\GameDVR'].AllowGameDVR
+Assert-That ($game -is [uint32] -and $game -eq 0) 'machine Game DVR DWORD'
+Assert-That ($store['User\Software\Microsoft\GameBar'].ShowStartupPanel -eq 0) 'Game Bar user setting'

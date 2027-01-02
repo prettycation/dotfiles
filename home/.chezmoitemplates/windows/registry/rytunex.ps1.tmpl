@@ -1,0 +1,16 @@
+{{- $groups := include ".chezmoitemplates/windows/registry/rytunex.yaml" | fromYaml -}}
+{{- range $name, $group := $groups -}}
+{{- if not (kindIs "bool" $group.enabled) }}{{ fail (printf "Invalid enable flag for %s" $name) }}{{ end -}}
+{{- if $group.enabled -}}
+{{- range $entry := $group.entries -}}
+{{- $scope := index $entry 0 -}}
+{{- if not (has $scope (list "User" "Machine")) }}{{ fail "Invalid registry scope" }}{{ end -}}
+{{- if eq $scope $.scope -}}
+{{- $value := index $entry 3 -}}
+{{- $string := kindIs "string" $value -}}
+{{- if and (not $string) (not (regexMatch "^[0-9]+$" (toString $value))) }}{{ fail "Invalid DWORD" }}{{ end }}
+    @{ Path = '{{ index $entry 1 | replace "'" "''" }}'; Name = '{{ index $entry 2 | replace "'" "''" }}'; {{ if $string }}Type = 'String'; Value = '{{ $value | replace "'" "''" }}'{{ else }}Type = 'DWORD'; Value = [uint32]{{ $value }}{{ end }} }
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
