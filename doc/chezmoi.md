@@ -493,3 +493,13 @@ typed values and explicit null for deletion. The shared StdRegProv helper
 checks types and reads back changes. Changes to the included helper invalidate
 the rendered hook. Client animations keep their own desktop-only hook because
 the session also requires a Windows API call.
+
+### Esc and Caps Lock
+
+On a personal, persistent Windows desktop, set escCapsMode in
+home/.chezmoidata/windows/keyboard.yaml to swap or restore before applying.
+The default unmanaged leaves existing mappings alone. Restore removes only
+the complete pair. Conflicts and malformed tables stop the hook before any
+write. The change affects every user and takes effect after reboot. Keep the
+.reg assets as references only. The old restore file deletes the whole table.
+Keychron firmware is independent.

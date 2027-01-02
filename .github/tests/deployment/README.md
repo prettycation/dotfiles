@@ -22,6 +22,7 @@ assertion stops the run with a nonzero exit code.
 | flow | Repository JSON, simulated Flow process state, conflicts, local deletion, runtime detection and private refresh. |
 | windhawk | Repository INI files, style conflicts, no-op writes and index gaps. |
 | completions | Real bootstrap child processes with an offline PSCompletions module and legacy inventory data. |
+| keyboard | Esc/Caps scan codes, conflicts, merge and restore. |
 | registry | In-memory registry operations, scope, elevation preflight, hook rendering and animation bits. |
 | saves | Headless Neovim save events and real chezmoi commands with a stand-in for the plugin adapter. |
 

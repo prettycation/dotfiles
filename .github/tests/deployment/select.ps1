@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Paths')][AllowEmptyCollection()][string[]]$Paths
 )
 $ErrorActionPreference = 'Stop'
-$all = 'core','flow','windhawk','lazyvim','tacky','completions','saves','registry'
+$all = 'core','flow','windhawk','lazyvim','tacky','completions','saves','registry','keyboard'
 if ($PSCmdlet.ParameterSetName -eq 'Git') {
     if (!$Base -or $Base -match '^0+$') { return $all }
     if ($Base -notmatch '^[0-9a-f]{40}$') { throw 'Expected a full base commit SHA' }
@@ -31,7 +31,9 @@ $selected = switch -Wildcard ($Paths) {
     }
     'home/.chezmoiscripts/windows/*registry-*' { 'registry' }
     'home/.chezmoiscripts/windows/*enable-client-animations*' { 'registry' }
-    'home/.chezmoitemplates/windows/registry/*' { 'registry' }
+    'home/.chezmoitemplates/windows/registry/*' { 'registry','keyboard' }
+    'home/.chezmoidata/windows/keyboard.yaml' { 'registry','keyboard' }
+    'assets/keyboard/*.reg' { 'keyboard' }
     'home/.chezmoitemplates/windows/powershell/uac-self-elevate.ps1.tmpl' { 'registry' }
     '.chezmoiroot' { $all }
     '.chezmoiversion' { $all }
