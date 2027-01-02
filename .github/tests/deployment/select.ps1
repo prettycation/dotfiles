@@ -55,6 +55,8 @@ $selected = switch -Wildcard ($Paths) {
     'scripts/windows/pscompletions.ps1' { 'completions' }
     'scripts/bootstrap/windows/*pscompletions*' { 'completions' }
     'home/.chezmoiscripts/windows/export/*pscompletions*' { 'completions' }
+    'assets/RyTuneX/*.reg' { 'registry' }
+    'doc/rytunex.md' { 'registry' }
     'manifests/windows.packages.json' { 'completions' }
 }
 $all | Where-Object { $_ -in $selected }

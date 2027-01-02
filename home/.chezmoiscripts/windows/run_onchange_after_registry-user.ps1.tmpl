@@ -1,0 +1,9 @@
+{{- if and (eq .chezmoi.os "windows") .personal (not .headless) (not .ephemeral) -}}
+$ErrorActionPreference = 'Stop'
+{{ includeTemplate "windows/registry/values.ps1" . }}
+
+# Reviewed against RyTuneX v1.6.2. See doc/rytunex.md before extending.
+Sync-RegistryValues User @(
+{{ includeTemplate "windows/registry/rytunex.ps1.tmpl" (dict "root" .chezmoi.workingTree "scope" "User") }}
+)
+{{- end -}}

@@ -10,6 +10,11 @@ Assert-Selection "$apps/flow-launcher/Settings/Settings.json.tmpl" 'flow'
 Assert-Selection 'scripts/windows/scoop/flow.ps1' 'flow'
 Assert-Selection "$apps/windhawk/Engine/Mods/mod.ini.tmpl" 'windhawk'
 Assert-Selection 'scripts/windows/scoop/merge.ps1' 'flow,windhawk'
+if ((& "$PSScriptRoot/select.ps1" -Paths 'home/.chezmoitemplates/windows/registry/rytunex.yaml') -notcontains 'registry') {
+    throw 'RyTuneX catalog changes must trigger registry tests'
+}
+Assert-Selection 'assets/RyTuneX/RyTuneX_Backup.reg' 'registry'
+Assert-Selection 'home/.chezmoiscripts/windows/run_onchange_after_registry-user.ps1.tmpl' 'registry'
 Assert-Selection 'scripts/windows/scoop/io.ps1' 'core,flow,windhawk'
 Assert-Selection @('home/dot_config/tacky-borders/config.yaml.tmpl','home/dot_config/nvim/lazyvim.json.tmpl') 'lazyvim,tacky'
 Assert-Selection @("$apps/chezmoi-save.lua.tmpl",'.github/tests/deployment/saves.lua') 'saves'

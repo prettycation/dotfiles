@@ -1,0 +1,36 @@
+{{- /* Only read switch names. Paths, types and data come from the reviewed catalog. */ -}}
+{{- $raw := include (joinPath .root "assets/RyTuneX/RyTuneX_Backup.reg") -}}
+{{- if not (hasPrefix "\xff\xfe" $raw) }}{{ fail "Expected RyTuneX UTF-16LE export with BOM" }}{{ end -}}
+{{- $bytes := substr 2 -1 $raw -}}
+{{- if not (regexMatch "^(?:[\t\r\n -~]\\x00)+$" $bytes) }}{{ fail "Unexpected RyTuneX export encoding" }}{{ end -}}
+{{- $text := replace "\x00" "" $bytes -}}
+{{- if not (hasPrefix "Windows Registry Editor Version 5.00\n" (replace "\r\n" "\n" $text)) }}{{ fail "Expected RyTuneX registry header" }}{{ end -}}
+{{- $found := false -}}
+{{- $enabled := dict -}}
+{{- $active := false -}}
+{{- range $line := splitList "\n" $text -}}
+{{- $line = trim $line -}}
+{{- if hasPrefix "[" $line -}}
+{{- $active = eq $line "[HKEY_LOCAL_MACHINE\\SOFTWARE\\RyTuneX\\Optimizations]" -}}
+{{- $found = or $found $active -}}
+{{- else if and $active (regexMatch "^\"[A-Za-z0-9_]+\"=" $line) -}}
+{{- $name := index (splitList "\"" $line) 1 -}}
+{{- $_ := set $enabled $name (eq $line (printf "\"%s\"=dword:00000001" $name)) -}}
+{{- end -}}
+{{- end -}}
+{{- if not $found }}{{ fail "Missing RyTuneX Optimizations section" }}{{ end -}}
+{{- $groups := include ".chezmoitemplates/windows/registry/rytunex.yaml" | fromYaml -}}
+{{- range $name, $group := $groups -}}
+{{- if get $enabled $name -}}
+{{- range $entry := $group.entries -}}
+{{- $scope := index $entry 0 -}}
+{{- if not (has $scope (list "User" "Machine")) }}{{ fail "Invalid registry scope" }}{{ end -}}
+{{- if eq $scope $.scope -}}
+{{- $value := index $entry 3 -}}
+{{- $string := kindIs "string" $value -}}
+{{- if and (not $string) (not (regexMatch "^[0-9]+$" (toString $value))) }}{{ fail "Invalid DWORD" }}{{ end }}
+    @{ Path = '{{ index $entry 1 | replace "'" "''" }}'; Name = '{{ index $entry 2 | replace "'" "''" }}'; {{ if $string }}Type = 'String'; Value = '{{ $value | replace "'" "''" }}'{{ else }}Type = 'DWORD'; Value = [uint32]{{ $value }}{{ end }} }
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
