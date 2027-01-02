@@ -39,7 +39,7 @@ $selected = switch -Wildcard ($Paths) {
     'home/.chezmoiignore.tmpl' { 'lazyvim','tacky','saves' }
     'home/.chezmoidata/deprecated.yaml' { $scoop }
     'home/.chezmoidata/windows/scoop.yaml' { $scoop; 'saves' }
-    'home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl' { $scoop }
+    'home/.chezmoiscripts/windows/deploy/run_after_deploy-scoop.ps1.tmpl' { $scoop }
     'scripts/windows/deploy-scoop.ps1' { $scoop }
     'scripts/windows/scoop/flow.ps1' { 'flow'; continue }
     'scripts/windows/scoop/windhawk.ps1' { 'windhawk'; continue }
@@ -55,6 +55,11 @@ $selected = switch -Wildcard ($Paths) {
     'scripts/windows/pscompletions.ps1' { 'completions' }
     'scripts/bootstrap/windows/*pscompletions*' { 'completions' }
     'home/.chezmoiscripts/windows/export/*pscompletions*' { 'completions' }
+    'home/.chezmoitemplates/windows/services/rytunex.ps1' { 'registry' }
+    'home/.chezmoitemplates/windows/services/maintenance.ps1' { 'registry' }
+    'home/.chezmoitemplates/windows/scheduled-tasks/rytunex.ps1' { 'registry' }
+    'home/.chezmoiscripts/windows/maintenance/run_onchange_after_rytunex.ps1.tmpl' { 'registry' }
+    'scripts/windows/registry/restore-rytunex-maintenance.ps1' { 'registry' }
     'assets/RyTuneX/*.reg' { 'registry' }
     'doc/rytunex.md' { 'registry' }
     'manifests/windows.packages.json' { 'completions' }

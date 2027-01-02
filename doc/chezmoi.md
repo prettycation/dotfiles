@@ -165,7 +165,7 @@ Set `ignore_path` for files or directories that would otherwise be applied
 directly through a Scoop-managed link. If a target or cache path is unexpected,
 see [Scoop deployment troubleshooting](troubleshooting.md#scoop-deployment-paths).
 
-The [full hook](../home/.chezmoiscripts/windows/run_after_deploy-scoop.ps1.tmpl)
+The [full hook](../home/.chezmoiscripts/windows/deploy/run_after_deploy-scoop.ps1.tmpl)
 and [targeted command](../scripts/windows/deploy-scoop.ps1) use the same
 mappings and write policies. A file-only `chezmoi apply` skips the hook.
 From the repository root in PowerShell 7, preview and deploy a single file
@@ -448,7 +448,7 @@ Only the template belongs in the source tree.
 
 ## Windows client-area animations
 
-On personal Windows desktops, the [animation hook](../home/.chezmoiscripts/windows/run_onchange_after_enable-client-animations.ps1.tmpl)
+On personal Windows desktops, the [animation hook](../home/.chezmoiscripts/windows/registry/run_onchange_after_enable-client-animations.ps1.tmpl)
 enables **Animate controls and elements inside windows** for the current user.
 It verifies the saved preference and sets only the corresponding bit in
 `UserPreferencesMask` if the session changed without updating the profile.
@@ -460,7 +460,7 @@ reduced motion in `lwm doctor`, run `lwm reload` to refresh it.
 
 ## Windows login tasks
 
-The [registration hook](../home/.chezmoiscripts/windows/run_onchange_after_setup-autostart.ps1.tmpl)
+The [registration hook](../home/.chezmoiscripts/windows/startup/run_onchange_after_setup-autostart.ps1.tmpl)
 tracks the contents of `NuisanceWindow-manager.ps1` and the rendered `startup.ps1`
 and `startup-admin.ps1` scripts. A change can prompt for elevation and register
 tasks again on the next full apply. `Enabled = $false` skips registration and
@@ -483,11 +483,56 @@ token.
 conditional cleanup/removal rules. If removal rules are added later, review them
 carefully before applying on a machine with existing configuration.
 
+## Windows script directories
+
+Under [Windows hooks](../home/.chezmoiscripts/windows/), `deploy/` configures
+Scoop before apply and deploys app files before generating shortcut guides.
+`export/` updates manifests, `maintenance/` handles PSReadLine and Neovim,
+`registry/` contains user settings, machine policies and client animations,
+`remove/` handles cleanup, and `startup/` registers login tasks.
+Manual commands remain in `scripts/windows/`.
+
+Moving an onchange hook changes its state key. On the first script-enabled
+apply after this move, expect eligible maintenance, registry and startup
+hooks to run again, including possible elevation for login tasks or machine
+changes. Review `chezmoi apply --dry-run --verbose` first.
+
 ## Windows registry
+
+The machine hook also manages Windows Update independently of RyTuneX on
+persistent personal Windows 11 Pro/Pro N desktops (build 22621 or newer).
+It skips domain and WSUS clients. Do not apply on MDM-managed devices.
+Back up the WindowsUpdate policy key and its AU subkey before applying.
+The hook pins the installed DisplayVersion, excludes drivers from quality
+updates and disables optional previews. It removes DisableWindowsUpdateAccess,
+DoNotConnectToWindowsUpdateInternetLocations, AUOptions and NoAutoUpdate to
+restore automatic servicing defaults. It leaves reboot preferences, services,
+tasks and Store settings alone. No update scan or installation is requested.
+The [release target](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-update#targetreleaseversion)
+only applies through end of service. [Windows 11 Pro 24H2](https://learn.microsoft.com/en-us/lifecycle/products/windows-11-home-and-pro)
+ended support on 2026-10-13. The pin cannot extend patch availability.
+After a manual upgrade, an unchanged onchange hook will not run on a normal
+apply. From the active checkout, render the machine hook to a temporary
+file in PowerShell, review all machine policies and run the file only if
+they are still wanted. This refreshes the target from the installed release.
+
+```powershell
+$hook = 'home/.chezmoiscripts/windows/registry/run_onchange_after_registry-machine.ps1.tmpl'
+$file = Join-Path $env:TEMP ("registry-machine-{0}.ps1" -f [guid]::NewGuid())
+Get-Content -Raw $hook | chezmoi execute-template | Set-Content -Encoding utf8 $file
+if ($LASTEXITCODE -ne 0) { throw 'Machine hook rendering failed' }
+Get-Content $file
+# After review
+pwsh -NoProfile -File $file
+Remove-Item -LiteralPath $file
+```
 
 On persistent personal Windows desktops, the [RyTuneX backup](../assets/RyTuneX/RyTuneX_Backup.reg)
 selects reviewed groups from the [registry catalog](../home/.chezmoitemplates/windows/registry/rytunex.yaml).
-The current profile selects 45 groups, including 63 machine values affecting all users.
+The current profile selects 58 groups, including 84 machine registry targets affecting all users.
+The maintenance hook can also stop and disable nine services, disable VS collector startup and disable five scheduled tasks.
+[Device options](rytunex.md#device-options) require separate consent.
+See [recovery instructions](rytunex.md#services-and-scheduled-tasks) before applying.
 Review the [audit](rytunex.md) before applying. The hooks read switches only and
 never import the file. Setting a switch to zero or removing it leaves existing
 values in place. A change to the rendered entries triggers a new check on the
@@ -497,7 +542,7 @@ The machine registry hook replaces remove-wsb on Windows. Its first render
 checks the Windows Search dynamic content policy. It requests elevation only
 for pending changes and checks again in the elevated child. User preferences
 use the current SID without elevation. Registry entries use relative paths,
-typed values and explicit null for deletion. The shared StdRegProv helper
+typed values and explicit null for deletion. A createUserKey entry only creates a missing key. The shared StdRegProv helper
 checks types and reads back changes. Changes to the included helper invalidate
 the rendered hook. Client animations keep their own desktop-only hook because
 the session also requires a Windows API call.

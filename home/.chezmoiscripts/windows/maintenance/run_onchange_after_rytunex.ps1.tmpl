@@ -1,0 +1,19 @@
+{{- if and (eq .chezmoi.os "windows") .personal (not .headless) (not .ephemeral) -}}
+{{- $enabled := includeTemplate "windows/registry/switches.tmpl" (dict "root" .chezmoi.workingTree) | fromJson -}}
+{{ includeTemplate "windows/powershell/uac-self-elevate.ps1.tmpl" (dict "TaskName" "rytunex" "Mode" "terminal" "DeferElevation" true) }}
+{{ includeTemplate "windows/services/rytunex.ps1" . }}
+{{ includeTemplate "windows/scheduled-tasks/rytunex.ps1" . }}
+{{ includeTemplate "windows/services/maintenance.ps1" . }}
+
+$groups = @(
+{{- range $name := list "FaxService" "HomeGroup" "InsiderService" "NvidiaTelemetry" "FirefoxTelemetry" "VisualStudioTelemetry" "ErrorReporting" "TelemetryServices" "SysMain" "PrintService" "SensorServices" }}
+{{- if get $enabled $name }}
+    '{{ $name }}'
+{{- end }}
+{{- end }}
+)
+if (Get-MaintenancePlan $groups) {
+    Invoke-SelfElevatedIfNeeded
+    Invoke-MaintenancePlan @(Get-MaintenancePlan $groups)
+}
+{{- end -}}
